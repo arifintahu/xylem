@@ -29,6 +29,8 @@ with `Insufficient(2000000000000000000, 1000000000000000000)` (selector `0xe8620
 | Anvil | `0x2492713369e9b79a763ce94b84cea09f54c0c9bc9eeb242bf285f65777c88bd1` | `0x5022f023a5731fbd36aacb385623495225d77a442771589102b94f7a1d1a631b` |
 | Hardhat | `0x0ecbbbe987cc9b8d432f2e035bc8a6b80b4fa9eec605a61e8dd6ae3b7a4885fa` | `0xa41bb99cb7222b428bdfa97a841eec8d9dae673674547355ca4aa8a714534387` |
 
+The setPrice transaction (account #0 nonce 3) is sent but has no fixture.
+
 File names: `anvil-{code-oracle,code-vault}.json`, `anvil-{deposit,borrow}-{tx,receipt,calltracer,parity}.json`;
 `hardhat-{code-oracle,code-vault}.json`, `hardhat-{deposit,borrow}-{tx,receipt,trace,calltracer}.json`,
 `hardhat-borrow-parity-error.json`. `hardhat-*-trace.json` is the default (struct log) tracer;
@@ -42,36 +44,22 @@ File names: `anvil-{code-oracle,code-vault}.json`, `anvil-{deposit,borrow}-{tx,r
 
 ## Regenerate
 
-Anvil / Foundry (use a free port; the commands below use 8546):
+`regenerate.sh` deploys, sends the three transactions and writes the `rpc/` and `artifacts/` files for one toolchain. Start a FRESH node first
+(addresses and tx hashes depend on a new chain), run the script, then stop the node. Optional third argument is an output directory (default: this directory).
 
 ```sh
-cd test/fixtures/foundry-sample
-forge build
+# Foundry / Anvil
 anvil --port 8546 &
-forge script script/Deploy.s.sol --rpc-url http://localhost:8546 --broadcast \
-  --private-key 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
-cp -r out/Oracle.sol out/Vault.sol ../artifacts/out/
-cp broadcast/Deploy.s.sol/31337/run-latest.json ../artifacts/broadcast/Deploy.s.sol/31337/
-cast send 0xe7f1725e7734ce288f8367e1bb143e90bb3f0512 "deposit()" --value 1ether --rpc-url http://localhost:8546 --private-key <anvil #0>
-cast send 0x5fbdb2315678afecb367f032d93f642f64180aa3 "setPrice(address,uint256)" 0x00000000000000000000000000000000000000a1 2 ...
-cast send 0xe7f1725e7734ce288f8367e1bb143e90bb3f0512 "borrow(address,uint256)" 0x00000000000000000000000000000000000000a1 1000000000000000000 --gas-limit 300000 ...
+sh test/fixtures/regenerate.sh anvil 8546
+
+# Hardhat 3 (first run does npm install in hardhat-sample)
+(cd test/fixtures/hardhat-sample && npx hardhat node --port 8547) &
+sh test/fixtures/regenerate.sh hardhat 8547
 ```
 
-Then call `eth_getCode`, `eth_getTransactionByHash`, `eth_getTransactionReceipt`, `debug_traceTransaction` (`{"tracer":"callTracer"}`)
-and `trace_transaction` and store each `result`.
-
-Hardhat 3:
-
-```sh
-cd test/fixtures/hardhat-sample
-npm install
-npm run build                      # copies ../contracts into ./contracts, then `hardhat build`
-npx hardhat node --port 8547 &
-# deploy with cast (Oracle first, then Vault with abi-encoded Oracle address as constructor arg)
-cast send --gas-limit 1000000 --rpc-url http://localhost:8547 --private-key <hardhat #0> --json --create <bytecode>
-cp artifacts/contracts/Oracle.sol/Oracle.json ../artifacts/hardhat/contracts/Oracle.sol/
-cp artifacts/contracts/Vault.sol/Vault.json   ../artifacts/hardhat/contracts/Vault.sol/
-```
+Requires forge, anvil, cast, Node and npm on PATH. The script uses Anvil account #0 (public test key). Re-running against fresh nodes reproduces the committed files
+except block hashes and timestamps (`blockHash`, `blockTimestamp`, broadcast `timestamp` and `commit`); tx hashes, addresses, code, traces and artifacts are identical.
+The script sets `--gas-limit` on every send to the Hardhat node (see gotchas below).
 
 Hardhat's account #0 is the same key and address as Anvil's, so addresses are identical on both nodes.
 
@@ -123,7 +111,7 @@ Hardhat's account #0 is the same key and address as Anvil's, so addresses are id
 
 | Node | Call | Result |
 |---|---|---|
-| Anvil 1.7.1 | `debug_traceTransaction(hash, {"tracer":"callTracer"})` | **Accepted.** Geth-style call tree: `from, gas, gasUsed, to, input, output, error, calls[], value, type`. Reverted borrow: root `error: "execution reverted"`, `output` = revert data, one child `STATICCALL` to the Oracle. Deposit has no `output`, no `calls`. |
+| Anvil 1.7.1 | `debug_traceTransaction(hash, {"tracer":"callTracer"})` | **Accepted.** Root `gas` can be lower than `gasUsed` (`anvil-deposit-calltracer.json`: `0x5e2b` vs `0xb073`); do not assume `gasUsed <= gas`. Geth-style call tree: `from, gas, gasUsed, to, input, output, error, calls[], value, type`. Reverted borrow: root `error: "execution reverted"`, `output` = revert data, one child `STATICCALL` to the Oracle. Deposit has no `output`, no `calls`. |
 | Anvil 1.7.1 | `trace_transaction(hash)` | **Accepted.** Parity-style flat array: `action{from,callType,gas,input,to,value}, result{gasUsed,output}, subtraces, traceAddress[], type, blockHash, blockNumber, transactionHash, transactionPosition`, failed frames carry `error: "Reverted"`. `blockNumber` is a number, not hex. Root `gasUsed` differs from callTracer's (`0x2551` vs `0x78ed` for borrow). |
 | Anvil 1.7.1 | `debug_traceTransaction(hash)` (default struct logs) | Not saved. Returned `{failed, gas, returnValue, structLogs: []}` with an empty `structLogs` for the reverted borrow. |
 | Hardhat 3.25.0 | `debug_traceTransaction(hash)` (default) | **Accepted.** Struct-log trace `{failed, gas, returnValue, structLogs[]}`; each log has `pc, op, gas, gasCost, depth, stack, refund` (no `memory`, no `storage`, no `error`). 786 logs for the borrow. |
