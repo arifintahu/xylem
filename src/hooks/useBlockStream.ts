@@ -5,7 +5,7 @@ import { useNetworkStore } from '../store/networkStore';
 import { useBlockStore } from '../store/blockStore';
 import { getHttpClient } from '../lib/client';
 import { initialBlockNumbers } from '../lib/blockRange';
-import { isChainReset } from '../lib/resetDetector';
+import { isChainReset, nextResetState } from '../lib/resetDetector';
 import type { SeenBlock } from '../lib/resetDetector';
 import { nextStatus } from '../lib/streamStatus';
 import type { StreamEvent } from '../lib/streamStatus';
@@ -138,7 +138,10 @@ export const useBlockStream = () => {
       startWatch();
     }
 
+    let resetPending = false;
+
     const resetEverything = () => {
+      resetPending = false;
       store.getState().chainReset();
       queryClient.clear();
       void useArtifactStore.getState().load();
@@ -166,14 +169,18 @@ export const useBlockStream = () => {
           }
         }
         if (cancelled) return;
-        if (isChainReset(seen, latest, hashAtSeen)) {
+        const verdict = nextResetState({ pending: resetPending }, isChainReset(seen, latest, hashAtSeen));
+        resetPending = verdict.pending;
+        if (verdict.reset) {
           resetEverything();
           return;
         }
+        if (resetPending) return; // suspected once: re-check on the next tick before touching anything
         httpOk();
         if (store.getState().blocks.length === 0) void loadInitial();
         else if (wasDisconnected) startWatch(); // the subscription may have died with the node
       } catch (error) {
+        resetPending = false;
         if (!cancelled) dispatch({ type: 'rpc-error' }, messageOf(error));
       } finally {
         polling = false;
