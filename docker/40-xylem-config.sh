@@ -4,11 +4,25 @@
 
 TARGET="${XYLEM_CONFIG_PATH:-/usr/share/nginx/html/config.json}"
 
-warn() { echo "xylem: $*" >&2; }
+MARKER="xylem-entrypoint"
+GENERATED=0
+
+# Every warn is followed by exit: a file this script wrote earlier is stale
+# then, so remove it and let the app show "No network configured".
+warn() {
+  echo "xylem: $*" >&2
+  if [ "$GENERATED" = 1 ] && rm -f "$TARGET"; then
+    echo "xylem: removed previously generated $TARGET" >&2
+  fi
+}
 
 if [ -e "$TARGET" ]; then
-  echo "xylem: config.json mounted, leaving it"
-  exit 0
+  if grep -q "\"_generatedBy\": \"$MARKER\"" "$TARGET" 2>/dev/null; then
+    GENERATED=1
+  else
+    echo "xylem: config.json mounted, leaving it"
+    exit 0
+  fi
 fi
 
 if [ -z "$XYLEM_RPC_URL" ]; then
@@ -71,6 +85,7 @@ fi
 
 if ! cat > "$TARGET" <<JSON
 {
+  "_generatedBy": "$MARKER",
   "networks": [
     {
       "id": $XYLEM_CHAIN_ID,

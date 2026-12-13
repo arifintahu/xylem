@@ -117,5 +117,43 @@ f=$fail
 [ $fail -eq $f ] && ok
 rm -f "$OUT" "$ERR"
 
+# generated file + changed env -> regenerated
+run XYLEM_RPC_URL=http://localhost:8545 XYLEM_CHAIN_ID=1 XYLEM_CHAIN_NAME=First
+f=$fail
+has "$OUT" '"name": "First"' regen-first
+env -i PATH="$PATH" XYLEM_CONFIG_PATH="$OUT" XYLEM_RPC_URL=http://localhost:9999 XYLEM_CHAIN_ID=2 XYLEM_CHAIN_NAME=Second sh "$SCRIPT" >/dev/null 2>"$ERR"
+has "$OUT" '"name": "Second"' regen
+has "$OUT" '"rpcUrl": "http://localhost:9999"' regen
+has "$OUT" '"id": 2' regen
+node -e "JSON.parse(require('fs').readFileSync(process.argv[1]))" "$OUT" || bad "regen: invalid JSON"
+[ $fail -eq $f ] && ok
+
+# generated file + env removed -> file removed, warning printed
+env -i PATH="$PATH" XYLEM_CONFIG_PATH="$OUT" sh "$SCRIPT" >/dev/null 2>"$ERR"
+f=$fail
+[ -e "$OUT" ] && bad "removed env: stale file kept"
+grep -q "removed previously generated" "$ERR" || bad "removed env: no removal warning"
+grep -q XYLEM_RPC_URL "$ERR" || bad "removed env: no warning"
+[ $fail -eq $f ] && ok
+rm -f "$OUT" "$ERR"
+
+# generated file + invalid env -> file removed
+run XYLEM_RPC_URL=http://localhost:8545 XYLEM_CHAIN_ID=1
+env -i PATH="$PATH" XYLEM_CONFIG_PATH="$OUT" XYLEM_RPC_URL=http://localhost:8545 XYLEM_CHAIN_ID=abc sh "$SCRIPT" >/dev/null 2>"$ERR"
+f=$fail
+[ -e "$OUT" ] && bad "invalid env: stale file kept"
+[ $fail -eq $f ] && ok
+rm -f "$OUT" "$ERR"
+
+# unmarked file + env removed -> untouched
+OUT=$(mktemp -u)
+ERR=$(mktemp)
+printf '{}' > "$OUT"
+env -i PATH="$PATH" XYLEM_CONFIG_PATH="$OUT" sh "$SCRIPT" >/dev/null 2>"$ERR"
+f=$fail
+[ "$(cat "$OUT")" = "{}" ] || bad "unmarked, no env: file touched"
+[ $fail -eq $f ] && ok
+rm -f "$OUT" "$ERR"
+
 echo "$pass passed"
 [ $fail -eq 0 ]

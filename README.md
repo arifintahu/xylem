@@ -81,7 +81,7 @@ docker run --rm -p 4000:80 \
 | `XYLEM_CURRENCY_NAME` | no | `Ether` |
 | `XYLEM_CURRENCY_DECIMALS` | no | `18` |
 
-If `XYLEM_RPC_URL` or `XYLEM_CHAIN_ID` is missing or invalid, the container logs a warning and writes no `config.json`. Changing a variable takes effect after the container restarts.
+If `XYLEM_RPC_URL` or `XYLEM_CHAIN_ID` is missing or invalid, the container logs a warning and writes no `config.json`. The container regenerates its own `config.json` on every start, so changing a variable and restarting (or recreating) the container updates the network. If the variables become missing or invalid, the generated file is removed and Xylem shows "No network configured".
 
 ### Contract names from build output
 
