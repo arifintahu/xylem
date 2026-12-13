@@ -86,4 +86,51 @@ describe('normalizeStateDiff', () => {
     });
     expect(g).toEqual([]);
   });
+
+  it('reports a pre-only account as deleted', () => {
+    const dead = '0xaa00000000000000000000000000000000000010';
+    const ben = '0xaa00000000000000000000000000000000000011';
+    const d = normalizeStateDiff({
+      pre: {
+        [dead]: { balance: '0x29a2241af62c0000', nonce: 1, code: '0x6080', storage: { '0x1': '0x07' } },
+        [ben]: { balance: '0x0' },
+      },
+      post: { [ben]: { balance: '0x29a2241af62c0000' } },
+    });
+    const c = d.find((x) => x.address === dead)!;
+    expect(c.deleted).toBe(true);
+    expect(c.balance).toEqual({ before: 3n * 10n ** 18n, after: 0n, delta: -3n * 10n ** 18n });
+    expect(c.nonce).toEqual({ before: 1, after: 0 });
+    expect(c.code).toEqual({ before: 2, after: 0 });
+    expect(c.storage).toEqual([
+      { slot: `0x${'00'.repeat(31)}01`, before: `0x${'00'.repeat(31)}07`, after: ZERO32 },
+    ]);
+    const b = d.find((x) => x.address === ben)!;
+    expect(b.deleted).toBe(false);
+    expect(b.balance!.delta).toBe(3n * 10n ** 18n);
+  });
+
+  it('skips unparseable values instead of inventing changes', () => {
+    const a = '0xaa00000000000000000000000000000000000020';
+    expect(
+      normalizeStateDiff({
+        pre: { [a]: { balance: '0x5', nonce: 4 } },
+        post: { [a]: { balance: 'zzz', nonce: 'bad' } },
+      }),
+    ).toEqual([]);
+  });
+
+  it('ignores code case and absent-vs-0x, and matches padded slot keys', () => {
+    const a = '0xaa00000000000000000000000000000000000030';
+    const padded = `0x${'00'.repeat(31)}01`;
+    expect(
+      normalizeStateDiff({
+        pre: { [a]: { code: '0xAB', storage: { '0x1': '0x2' } } },
+        post: { [a]: { code: '0xab', storage: { [padded]: `0x${'00'.repeat(31)}02` } } },
+      }),
+    ).toEqual([]);
+    expect(
+      normalizeStateDiff({ pre: { [a]: { balance: '0x1' } }, post: { [a]: { balance: '0x1', code: '0x' } } }),
+    ).toEqual([]);
+  });
 });
