@@ -1,0 +1,13 @@
+{
+  "name": "xylem-hardhat-sample",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "scripts": {
+    "copy-sources": "node -e \"require('fs').cpSync('../contracts','contracts',{recursive:true})\"",
+    "build": "npm run copy-sources && hardhat build"
+  },
+  "devDependencies": {
+    "hardhat": "^3.25.0"
+  }
+}

@@ -26,3 +26,11 @@ dist-ssr
 
 PLAN.md
 public/config.json
+# Fixture sample projects: working dirs (committed copies live in test/fixtures/artifacts)
+test/fixtures/foundry-sample/out/
+test/fixtures/foundry-sample/cache/
+test/fixtures/foundry-sample/broadcast/
+test/fixtures/hardhat-sample/node_modules/
+test/fixtures/hardhat-sample/cache/
+test/fixtures/hardhat-sample/artifacts/
+test/fixtures/hardhat-sample/contracts/
