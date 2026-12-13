@@ -3,3 +3,6 @@ dist
 .git
 test
 public/config.json
+.env
+.env.*
+!.env.example
