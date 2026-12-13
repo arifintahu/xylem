@@ -44,7 +44,7 @@ export const TxOverview = ({ view, symbol, decoding, revert, root, confirmations
       <DetailRow label="Status">
         <span className="inline-flex items-start gap-2">
           <span className="mt-0.5">
-            <StatusIcon state={view.state} />
+            <StatusIcon state={view.state} decorative />
           </span>
           <span>
             {STATUS_LABEL[view.state]}

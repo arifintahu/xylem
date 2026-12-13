@@ -16,7 +16,7 @@ export const REPLAY_CAVEAT =
   'replayed at the previous block; may differ if earlier transactions in the same block changed state';
 
 const NO_REASON = 'Reverted without a reason';
-const REVERT_ERROR = 'execution reverted';
+const REVERT_ERROR = /revert/i;
 
 function valueText(v: DecodedValue): string {
   switch (v.kind) {
@@ -76,13 +76,15 @@ export function revertInfo(args: {
   replayData: `0x${string}` | null | undefined;
   abi: Abi | null;
   registry: Registry | null;
+  /** The call tree or replay is still loading: say "Reverted" rather than "reason unavailable". */
+  loading?: boolean;
 }): RevertInfo | null {
-  const { state, root, replayData, abi, registry } = args;
+  const { state, root, replayData, abi, registry, loading } = args;
   if (state !== 'reverted') return null;
 
   if (root) {
     if (root.error !== null) {
-      if (root.error !== REVERT_ERROR) return { text: `Reverted: ${root.error}`, decoding: null, source: 'trace' };
+      if (!REVERT_ERROR.test(root.error)) return { text: `Reverted: ${root.error}`, decoding: null, source: 'trace' };
       const decoding = decodeRevert(root.output, abi, registry);
       return { text: revertDecodingText(decoding), decoding, source: 'trace' };
     }
@@ -94,5 +96,6 @@ export function revertInfo(args: {
     const decoding = decodeRevert(replayData, abi, registry);
     return { text: revertDecodingText(decoding), decoding, source: 'replay' };
   }
+  if (loading) return { text: 'Reverted', decoding: null, source: 'none' };
   return { text: 'Reverted (reason unavailable)', decoding: null, source: 'none' };
 }

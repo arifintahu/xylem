@@ -31,17 +31,34 @@ const CallInfo = ({ frame, registry }: Omit<NodeProps, 'symbol'>) => {
 
   let call;
   if (decoding.status === 'decoded') call = <CallLine contract={contract} name={decoding.name} args={decoding.args} />;
-  else if (decoding.status === 'not-in-abi' && decoding.candidate) {
+  else if (decoding.status === 'not-in-abi') {
     call = (
-      <span>
-        <CallLine contract={null} name={decoding.candidate.name} args={decoding.candidate.args} />{' '}
-        <span className="text-xs text-amber-700 dark:text-amber-300">
-          (not in {decoding.contractName || 'this contract'}&apos;s ABI; matched by selector (other contract))
-        </span>
-      </span>
+      <div className="space-y-1">
+        <p>
+          <span className="font-mono">{decoding.selector}</span>: not in {decoding.contractName || 'this contract'}&apos;s ABI
+        </p>
+        {decoding.candidate && (
+          <div>
+            <p className="text-xs text-amber-700 dark:text-amber-300">matched by selector (other contract)</p>
+            <CallLine contract={null} name={decoding.candidate.name} args={decoding.candidate.args} />
+          </div>
+        )}
+      </div>
     );
   } else if (decoding.status === 'ambiguous') {
-    call = <span className="font-mono" title={decoding.candidates.join('\n')}>{decoding.selector} (several functions match)</span>;
+    call = (
+      <div className="space-y-1">
+        <p>
+          Several functions match <span className="font-mono">{decoding.selector}</span>:
+        </p>
+        <ul className="font-mono break-all list-disc ml-5">
+          {decoding.candidates.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+        <p className="font-mono text-xs break-all select-all">{frame.input}</p>
+      </div>
+    );
   } else if (decoding.status === 'empty') call = null;
   else call = <span className="font-mono">{decoding.selector ?? frame.input}</span>;
 

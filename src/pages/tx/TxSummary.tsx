@@ -12,9 +12,11 @@ const STATUS = {
   reverted: { label: 'Reverted', cls: 'text-red-700 dark:text-red-400', Icon: XCircle },
 } as const;
 
-export const StatusIcon = ({ state }: { state: TxView['state'] }) => {
+/** `decorative` hides the icon from assistive tech when a text label follows it. */
+export const StatusIcon = ({ state, decorative = false }: { state: TxView['state']; decorative?: boolean }) => {
   const { label, cls, Icon } = STATUS[state];
-  return <Icon className={`w-4 h-4 shrink-0 ${cls}`} aria-label={label} role="img" />;
+  const className = `w-4 h-4 shrink-0 ${cls}`;
+  return decorative ? <Icon className={className} aria-hidden="true" /> : <Icon className={className} aria-label={label} role="img" />;
 };
 
 /** Revert reason line with the replay caveat when it came from an eth_call replay. */

@@ -55,6 +55,7 @@ const TxBody = ({ view }: { view: TxView }) => {
     replayData: replay.data,
     abi: pickRevertAbi(revertData, rootAbi, abiOf(revertFrameResolution)),
     registry,
+    loading: callTree.isLoading || replay.isLoading,
   });
   const hint = artifactsStatus === 'unavailable' && getAppConfig().source === 'runtime' ? ARTIFACTS_HINT : null;
 

@@ -46,6 +46,20 @@ describe('revertInfo', () => {
       source: 'trace',
     }));
 
+  it('treats any error mentioning revert as a revert', () => {
+    for (const error of ['execution reverted: custom reason', 'Reverted']) {
+      expect(revertInfo({ ...base, root: withRoot({ error }), traceSupported: true, registry })!.text).toBe(INSUFFICIENT);
+      expect(revertInfo({ ...base, root: withRoot({ error, output: '0x' }), traceSupported: true })!.text).toBe(
+        'Reverted without a reason',
+      );
+    }
+  });
+
+  it('says only "Reverted" while the reason is still loading', () => {
+    expect(revertInfo({ ...base, loading: true })).toEqual({ text: 'Reverted', decoding: null, source: 'none' });
+    expect(revertInfo({ ...base, root: borrow, traceSupported: true, registry, loading: true })!.text).toBe(INSUFFICIENT);
+  });
+
   it('falls back to the deepest failed frame when the root has no error', () => {
     const child = { ...borrow.calls[0], error: 'invalid opcode', failed: true };
     const root = withRoot({ error: null, failed: false, calls: [child] });
