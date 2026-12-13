@@ -33,7 +33,9 @@ The setPrice transaction (account #0 nonce 3) is sent but has no fixture.
 
 File names: `anvil-{code-oracle,code-vault}.json`, `anvil-{deposit,borrow}-{tx,receipt,calltracer,parity}.json`;
 `hardhat-{code-oracle,code-vault}.json`, `hardhat-{deposit,borrow}-{tx,receipt,trace,calltracer}.json`,
-`hardhat-borrow-parity-error.json`. `hardhat-*-trace.json` is the default (struct log) tracer;
+`hardhat-borrow-parity-error.json`;
+`{anvil,hardhat}-{deposit,borrow}-prestate-diff.json`, `{anvil,hardhat}-block5.json`, `anvil-block5-{receipts,calltracer}.json`,
+`hardhat-block5-{receipts,calltracer}-error.json`. `hardhat-*-trace.json` is the default (struct log) tracer;
 `hardhat-borrow-trace.json` is about 274 KB (786 struct logs).
 
 Block and state-diff files (the borrow is block 5; deploys are blocks 1-2, deposit 3, setPrice 4):
@@ -72,6 +74,8 @@ sh test/fixtures/regenerate.sh anvil 8546
 (cd test/fixtures/hardhat-sample && npx hardhat node --port 8547) &
 sh test/fixtures/regenerate.sh hardhat 8547
 ```
+
+The script deploys contracts and sends transactions, so run it only against a fresh, throwaway node.
 
 Requires forge, anvil, cast, Node and npm on PATH. The script uses Anvil account #0 (public test key). Re-running against fresh nodes reproduces the committed files
 except block hashes and timestamps (`blockHash`, `blockTimestamp`, broadcast `timestamp` and `commit`); tx hashes, addresses, code, traces and artifacts are identical.
