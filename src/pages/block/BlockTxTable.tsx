@@ -1,8 +1,8 @@
 import type { TransactionReceipt } from 'viem';
 import type { Registry } from '../../artifacts/types';
+import { MAX_DETAILED_TXS } from '../../hooks/useBlockExtras';
 import { BlockTxRow, type BlockTx } from './BlockTxRow';
 
-export const MAX_DETAILED_TXS = 200;
 export const LARGE_BLOCK_NOTE = 'Per-transaction details skipped for large blocks';
 
 interface BlockTxTableProps {

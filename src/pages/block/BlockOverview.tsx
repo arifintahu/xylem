@@ -40,6 +40,7 @@ interface BlockOverviewProps {
 
 const GasUsed = ({ used, limit }: { used: bigint; limit: bigint }) => {
   const pct = limit === 0n ? 0 : Number((used * 10000n) / limit) / 100;
+  const bar = Math.min(Math.max(pct, 0), 100);
   const delta = targetDeltaText(gasTargetDelta(used, limit));
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -51,10 +52,10 @@ const GasUsed = ({ used, limit }: { used: bigint; limit: bigint }) => {
         aria-label="Gas used"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={pct}
+        aria-valuenow={bar}
         className="inline-block w-24 h-1.5 rounded bg-gray-200 dark:bg-gray-700 overflow-hidden"
       >
-        <span className="block h-full bg-primary" style={{ width: `${Math.min(pct, 100)}%` }} />
+        <span className="block h-full bg-primary" style={{ width: `${bar}%` }} />
       </span>
       <span className="text-gray-500 dark:text-gray-400">{delta ?? DASH}</span>
     </span>

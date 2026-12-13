@@ -37,6 +37,20 @@ const BlockNav = ({ number, head }: { number: bigint; head: bigint | null }) => 
   );
 };
 
+/** Small inline notice for a failed section query, with a Retry button. */
+const SectionError = ({ text, onRetry }: { text: string; onRetry: () => void }) => (
+  <p role="alert" className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm text-red-700 dark:text-red-400 border-b border-gray-100 dark:border-gray-800">
+    {text}
+    <button
+      type="button"
+      onClick={onRetry}
+      className="text-xs rounded border border-gray-200 dark:border-gray-700 px-2 py-0.5 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800"
+    >
+      Retry
+    </button>
+  </p>
+);
+
 const BlockBody = ({ block }: { block: LoadedBlock }) => {
   const symbol = useNetworkStore().getActiveNetwork().currency.symbol;
   const registry = useArtifactStore((s) => s.registry);
@@ -64,6 +78,15 @@ const BlockBody = ({ block }: { block: LoadedBlock }) => {
         aria-label="Overview"
         className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden"
       >
+        {receipts.error && (
+          <SectionError
+            text="Could not load receipts; fees, reward and status are unavailable."
+            onRetry={() => void receipts.refetch()}
+          />
+        )}
+        {internal.error && (
+          <SectionError text="Could not load the internal call count." onRetry={() => void internal.refetch()} />
+        )}
         <BlockOverview
           block={block}
           receipts={receiptList}

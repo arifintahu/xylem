@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { formatTransactionReceipt, type RpcTransactionReceipt, type TransactionReceipt } from 'viem';
 import { getHttpClient } from '../lib/client';
-import { createLimiter } from '../lib/limit';
+import { sharedLimiter } from '../lib/limit';
 import { rawRequest } from '../rpc/raw';
 import { classifyRpcError, getCapability, withCapability } from '../rpc/capabilities';
 import { countBlockInternalCalls } from '../trace/callTree';
 import { useQueryCtx } from './useQueryCtx';
 
-const MAX_TXS = 200;
+/** Per-transaction fallbacks (receipts, traces) run only for blocks up to this size. */
+export const MAX_DETAILED_TXS = 200;
 const CONCURRENCY = 8;
 
 interface BlockLike {
@@ -22,9 +23,9 @@ export function useBlockReceipts(block: BlockLike | undefined) {
     queryFn: async () => {
       const txs = block!.transactions;
       if (txs.length === 0) return { receipts: [], skipped: false };
-      if (txs.length > MAX_TXS) return { receipts: null, skipped: true };
+      if (txs.length > MAX_DETAILED_TXS) return { receipts: null, skipped: true };
       const client = getHttpClient(network);
-      const limited = createLimiter(CONCURRENCY);
+      const limited = sharedLimiter(network.rpcUrl, CONCURRENCY);
       const receipts = await withCapability<TransactionReceipt[]>(
         network.rpcUrl,
         'blockReceipts',
@@ -54,7 +55,7 @@ export function useBlockInternalCalls(block: BlockLike | undefined) {
     queryFn: async () => {
       const txs = block!.transactions;
       if (txs.length === 0) return { supported: true, count: 0, skipped: false };
-      if (txs.length > MAX_TXS) return { supported: true, count: null, skipped: true };
+      if (txs.length > MAX_DETAILED_TXS) return { supported: true, count: null, skipped: true };
       if (getCapability(network.rpcUrl, 'callTracer') === false) {
         return { supported: false, count: null, skipped: false };
       }
@@ -70,7 +71,7 @@ export function useBlockInternalCalls(block: BlockLike | undefined) {
       if (viaBlock !== null) return { supported: true, count: viaBlock, skipped: false };
       if (getCapability(network.rpcUrl, 'traceBlock') === true) return { supported: true, count: null, skipped: false };
 
-      const limited = createLimiter(CONCURRENCY);
+      const limited = sharedLimiter(network.rpcUrl, CONCURRENCY);
       const perTx = await withCapability<{ roots: unknown[] | null }>(network.rpcUrl, 'callTracer', async () => {
         const settled = await Promise.allSettled(
           txs.map((t) =>

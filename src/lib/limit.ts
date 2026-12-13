@@ -15,3 +15,15 @@ export function createLimiter(max: number): <T>(fn: () => Promise<T>) => Promise
     }
   };
 }
+
+const shared = new Map<string, <T>(fn: () => Promise<T>) => Promise<T>>();
+
+/** One limiter per key (an RPC URL), so concurrent callers share the same `max`. */
+export function sharedLimiter(key: string, max: number): <T>(fn: () => Promise<T>) => Promise<T> {
+  let limiter = shared.get(key);
+  if (!limiter) {
+    limiter = createLimiter(max);
+    shared.set(key, limiter);
+  }
+  return limiter;
+}
