@@ -1,141 +1,90 @@
 import { useParams, Link } from 'react-router-dom';
+import { Box, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useBlockDetails } from '../hooks/useBlockDetails';
-import { formatEther, formatGwei } from 'viem';
-import type { ReactNode } from 'react';
-import { Box, Clock, Hash, Layers, Database, User, Activity } from 'lucide-react';
+import { useBlockInternalCalls, useBlockReceipts } from '../hooks/useBlockExtras';
 import { useNetworkStore } from '../store/networkStore';
-import { CopyToClipboard } from '../components/CopyToClipboard';
+import { useArtifactStore } from '../store/artifactStore';
+import { useBlockStore } from '../store/blockStore';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { BackButton } from '../components/BackButton';
-import { AddressLabel } from '../components/AddressLabel';
+import { RelativeTime } from '../components/detail/RelativeTime';
+import { BlockOverview } from './block/BlockOverview';
+import { BlockTxTable } from './block/BlockTxTable';
+
+type LoadedBlock = NonNullable<ReturnType<typeof useBlockDetails>['data']>;
+
+const navCls = 'inline-flex items-center justify-center w-8 h-8 rounded border border-gray-200 dark:border-gray-700';
+
+const BlockNav = ({ number, head }: { number: bigint; head: bigint | null }) => {
+  const atHead = head !== null && number >= head;
+  return (
+    <span className="inline-flex gap-1">
+      {number > 0n && (
+        <Link to={`/block/${number - 1n}`} aria-label="Previous block" className={`${navCls} hover:bg-gray-50 dark:hover:bg-gray-800`}>
+          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+        </Link>
+      )}
+      {atHead ? (
+        <span role="link" aria-label="Next block" aria-disabled="true" className={`${navCls} opacity-40 cursor-not-allowed`}>
+          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+        </span>
+      ) : (
+        <Link to={`/block/${number + 1n}`} aria-label="Next block" className={`${navCls} hover:bg-gray-50 dark:hover:bg-gray-800`}>
+          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+        </Link>
+      )}
+    </span>
+  );
+};
+
+const BlockBody = ({ block }: { block: LoadedBlock }) => {
+  const symbol = useNetworkStore().getActiveNetwork().currency.symbol;
+  const registry = useArtifactStore((s) => s.registry);
+  const head = useBlockStore((s) => s.currentBlock?.number ?? null);
+  const receipts = useBlockReceipts(block);
+  const internal = useBlockInternalCalls(block);
+  const receiptList = receipts.data?.receipts ?? null;
+  const internalCount = internal.data?.supported ? internal.data.count : null;
+
+  return (
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <div className="flex flex-wrap items-center gap-4">
+        <BackButton />
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <Box className="w-6 h-6 text-primary" aria-hidden="true" />
+          Block #{block.number.toString()}
+        </h1>
+        <BlockNav number={block.number} head={head} />
+        <span className="ml-auto text-sm text-gray-600 dark:text-gray-300">
+          <RelativeTime timestamp={block.timestamp} />
+        </span>
+      </div>
+
+      <section
+        aria-label="Overview"
+        className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden"
+      >
+        <BlockOverview
+          block={block}
+          receipts={receiptList}
+          internalCalls={internalCount}
+          skipped={!!receipts.data?.skipped}
+          symbol={symbol}
+        />
+      </section>
+
+      <BlockTxTable transactions={block.transactions} receipts={receiptList} registry={registry} symbol={symbol} />
+    </div>
+  );
+};
 
 export const BlockDetails = () => {
   const { blockNumber } = useParams();
   const { data: block, isLoading, error, refetch } = useBlockDetails(blockNumber);
-  const { getActiveNetwork } = useNetworkStore();
-  const activeNetwork = getActiveNetwork();
 
   if (isLoading) return <div className="p-8 flex justify-center"><div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full"></div></div>;
   if (error) return <ErrorPanel title="Could not load block" error={error} onRetry={() => void refetch()} />;
   if (!block) return <div className="p-8 text-gray-500">Block not found</div>;
 
-  return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex items-center space-x-4 mb-6">
-        <BackButton />
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-          <Box className="w-6 h-6 text-primary" />
-          Block #{block.number?.toString()}
-        </h1>
-      </div>
-
-      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden transition-colors">
-        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-          <DetailItem icon={<Hash />} label="Block Hash" value={block.hash} copyValue={block.hash} />
-          <DetailItem icon={<Clock />} label="Timestamp" value={new Date(Number(block.timestamp) * 1000).toLocaleString()} />
-          <DetailItem icon={<Layers />} label="Parent Hash" value={block.parentHash} copyValue={block.parentHash} />
-          <DetailItem icon={<User />} label="Miner / Fee Recipient" value={<AddressLabel address={block.miner} />} />
-          
-          <DetailItem 
-            icon={<Activity />} 
-            label="Gas Used" 
-            value={`${block.gasUsed.toString()} / ${block.gasLimit.toString()} (${((Number(block.gasUsed) / Number(block.gasLimit)) * 100).toFixed(2)}%)`} 
-          />
-          
-          <DetailItem 
-            icon={<Database />} 
-            label="Base Fee Per Gas" 
-            value={block.baseFeePerGas ? `${formatGwei(block.baseFeePerGas)} Gwei` : 'N/A'} 
-          />
-
-          <DetailItem 
-             icon={<Box />}
-             label="Blob Gas Used"
-             value={block.blobGasUsed ? block.blobGasUsed.toString() : '0'}
-          />
-
-          <DetailItem
-             icon={<Box />}
-             label="Transactions"
-             value={block.transactions.length.toString()}
-          />
-        </div>
-      </div>
-      
-      {/* Transactions List */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden transition-colors">
-        <div className="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50 transition-colors">
-          <h2 className="text-lg font-bold text-gray-800 dark:text-gray-100">Transactions</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
-             <thead className="text-xs text-gray-500 dark:text-gray-400 uppercase bg-gray-50 dark:bg-gray-800 border-b border-gray-100 dark:border-gray-800 transition-colors">
-               <tr>
-                 <th className="px-6 py-3 font-medium">Tx Hash</th>
-                 <th className="px-6 py-3 font-medium">From</th>
-                 <th className="px-6 py-3 font-medium">To</th>
-                 <th className="px-6 py-3 font-medium text-right">Value</th>
-               </tr>
-             </thead>
-             <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-               {block.transactions.slice(0, 50).map((tx) => (
-                 <tr key={tx.hash} className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                   <td className="px-6 py-4 font-mono text-primary">
-                     <Link to={`/tx/${tx.hash}`}>{tx.hash.slice(0, 14)}...</Link>
-                   </td>
-                   <td className="px-6 py-4 font-mono text-gray-600 dark:text-gray-300">
-                     <AddressLabel address={tx.from} copy={false} truncate={8} />
-                   </td>
-                   <td className="px-6 py-4 font-mono text-gray-600 dark:text-gray-300">
-                     {tx.to ? (
-                        <AddressLabel address={tx.to} copy={false} truncate={8} />
-                     ) : (
-                        <span className="text-gray-400 dark:text-gray-500">Contract Creation</span>
-                     )}
-                   </td>
-                   <td className="px-6 py-4 font-mono text-gray-900 dark:text-gray-100 text-right">
-                     {parseFloat(formatEther(tx.value)).toFixed(5)} {activeNetwork.currency.symbol}
-                   </td>
-                 </tr>
-               ))}
-               {block.transactions.length > 50 && (
-                 <tr>
-                   <td colSpan={4} className="px-6 py-4 text-center text-gray-500 dark:text-gray-400 text-xs">
-                     Showing first 50 transactions...
-                   </td>
-                 </tr>
-               )}
-             </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
+  return <BlockBody key={block.hash} block={block} />;
 };
-
-interface DetailItemProps {
-  icon?: ReactNode;
-  label: string;
-  value: ReactNode;
-  link?: string;
-  copyValue?: string;
-}
-
-const DetailItem = ({ icon, label, value, link, copyValue }: DetailItemProps) => (
-  <div className="flex flex-col space-y-1">
-    <div className="flex items-center space-x-2 text-gray-500 dark:text-gray-400 text-xs font-medium uppercase tracking-wider h-5 transition-colors">
-      {icon && <div className="flex items-center justify-center w-4 h-4">{icon}</div>}
-      <span className="leading-none pt-0.5">{label}</span>
-    </div>
-    <div className="flex items-center gap-2 font-mono text-sm text-gray-900 dark:text-gray-100 break-all bg-gray-50 dark:bg-gray-800 p-2 rounded border border-gray-100 dark:border-gray-700 transition-colors">
-      <div className="flex-1 truncate">
-        {link ? (
-          <Link to={link} className="text-primary hover:underline">{value}</Link>
-        ) : (
-          value
-        )}
-      </div>
-      {copyValue && <CopyToClipboard text={copyValue} />}
-    </div>
-  </div>
-);
