@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { normalizeBytecode } from './bytecode'
 import { parseArtifact, parseBroadcast } from './parse'
 
 const fx = (p: string): unknown => JSON.parse(readFileSync(`test/fixtures/${p}`, 'utf8'))
@@ -59,5 +60,41 @@ describe('parseBroadcast', () => {
   it('tolerates a broken broadcast file', () => {
     expect(parseBroadcast({ transactions: 'nope' })).toEqual([])
     expect(parseBroadcast(null)).toEqual([])
+  })
+})
+
+describe('library links and range validation', () => {
+  const v = vaultJson as { abi: unknown[]; deployedBytecode: { object: string } }
+  const real = v.deployedBytecode.object
+  const start = 100
+  const placeholder = ['__', '$', 'ab'.repeat(17), '$', '__'].join('')
+  const withLib = (slot: string) => ({
+    abi: v.abi,
+    deployedBytecode: {
+      object: real.slice(0, 2 + start * 2) + slot + real.slice(2 + start * 2 + 40),
+      linkReferences: { 'src/Lib.sol': { Lib: [{ start, length: 20 }] } },
+    },
+  })
+
+  it('keeps a library-linked artifact and ignores the library address', () => {
+    const a = parseArtifact('out/Vault.sol/Vault.json', withLib(placeholder))!
+    expect(a.abi).toEqual(v.abi)
+    expect(a.immutables).toContainEqual({ start, length: 20 })
+    const linked = withLib('11'.repeat(20)).deployedBytecode.object as `0x${string}`
+    expect(normalizeBytecode(linked, a.immutables)).toBe(
+      normalizeBytecode(a.deployedBytecode, a.immutables),
+    )
+  })
+  it('rejects bytecode that is still not hex', () =>
+    expect(parseArtifact('p', withLib('zz'.repeat(20)))).toBeNull())
+  it('ignores negative-start and zero-length ranges', () => {
+    const j = {
+      abi: v.abi,
+      deployedBytecode: {
+        object: real,
+        immutableReferences: { '1': [{ start: -4, length: 32 }, { start: 4, length: 0 }] },
+      },
+    }
+    expect(parseArtifact('p', j)?.immutables).toEqual([])
   })
 })

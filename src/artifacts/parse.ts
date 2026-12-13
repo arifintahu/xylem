@@ -11,11 +11,23 @@ function ranges(refs: unknown): ByteRange[] {
   for (const list of Object.values(refs)) {
     if (!Array.isArray(list)) continue
     for (const r of list) {
-      if (isObj(r) && Number.isInteger(r.start) && Number.isInteger(r.length))
+      if (
+        isObj(r) &&
+        Number.isInteger(r.start) &&
+        Number.isInteger(r.length) &&
+        (r.start as number) >= 0 &&
+        (r.length as number) > 0
+      )
         out.push({ start: r.start as number, length: r.length as number })
     }
   }
   return out
+}
+
+/** Link references: `{ "<file>": { "<lib>": [{ start, length }] } }`. */
+function linkRanges(refs: unknown): ByteRange[] {
+  if (!isObj(refs)) return []
+  return Object.values(refs).flatMap((libs) => ranges(libs))
 }
 
 export function parseArtifact(path: string, json: unknown): ContractArtifact | null {
@@ -28,15 +40,24 @@ export function parseArtifact(path: string, json: unknown): ContractArtifact | n
   if (isObj(json.deployedBytecode) && typeof json.deployedBytecode.object === 'string') {
     // Foundry
     bytecode = json.deployedBytecode.object
-    immutables = ranges(json.deployedBytecode.immutableReferences)
+    immutables = [
+      ...ranges(json.deployedBytecode.immutableReferences),
+      ...linkRanges(json.deployedBytecode.linkReferences),
+    ]
     name = (path.split(/[\\/]/).pop() ?? path).replace(/\.json$/, '')
   } else if (typeof json.deployedBytecode === 'string' && typeof json.contractName === 'string') {
     // Hardhat 3 lists immutableReferences at top level; Hardhat 2 has none.
     bytecode = json.deployedBytecode
-    immutables = ranges(json.immutableReferences)
+    immutables = [
+      ...ranges(json.immutableReferences),
+      ...linkRanges(json.deployedLinkReferences),
+    ]
     name = json.contractName
   } else return null
 
+  // Link ranges share `immutables`: both are zeroed identically before matching.
+  if (typeof bytecode === 'string')
+    bytecode = bytecode.replace(/__\$[0-9a-fA-F]{34}\$__/g, '0'.repeat(40))
   if (typeof bytecode !== 'string' || !/^0x([0-9a-fA-F]{2})*$/.test(bytecode)) return null
   if (abi.length === 0 && bytecode === '0x') return null
   return {
