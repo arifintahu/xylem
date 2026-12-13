@@ -53,7 +53,7 @@ export const Header = () => {
           </div>
         </div>
 
-        <div className="flex-1 max-w-xl mx-auto hidden lg:block">
+        <div className="flex-1 max-w-xl mx-auto hidden md:block">
            <GlobalSearch />
         </div>
         
@@ -96,6 +96,9 @@ export const Header = () => {
              </button>
            )}
         </div>
+      </div>
+      <div className="md:hidden container mx-auto px-4 pb-3">
+        <GlobalSearch />
       </div>
     </header>
   );

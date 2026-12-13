@@ -5,21 +5,24 @@ import { formatEther } from 'viem';
 import { User, Code } from 'lucide-react';
 import { useNetworkStore } from '../store/networkStore';
 import { CopyToClipboard } from '../components/CopyToClipboard';
+import { ErrorPanel } from '../components/ErrorPanel';
+import { BackButton } from '../components/BackButton';
 
 export const AddressDetails = () => {
   const { address } = useParams();
-  const { data, isLoading, error } = useAddressDetails(address);
+  const { data, isLoading, error, refetch } = useAddressDetails(address);
   const [activeTab, setActiveTab] = useState('overview');
   const { getActiveNetwork } = useNetworkStore();
   const activeNetwork = getActiveNetwork();
 
   if (isLoading) return <div className="p-8 flex justify-center"><div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full"></div></div>;
-  if (error) return <div className="p-8 text-red-500">Error loading address details</div>;
+  if (error) return <ErrorPanel title="Could not load address" error={error} onRetry={() => void refetch()} />;
   if (!data) return <div className="p-8 text-gray-500">Address not found</div>;
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex items-center space-x-4 mb-6">
+        <BackButton />
         <div className="p-3 bg-gray-100 dark:bg-gray-800 rounded-full transition-colors">
            {data.isContract ? <Code className="w-6 h-6 text-primary" /> : <User className="w-6 h-6 text-gray-500 dark:text-gray-400" />}
         </div>
