@@ -85,7 +85,7 @@ If `XYLEM_RPC_URL` or `XYLEM_CHAIN_ID` is missing or invalid, the container logs
 
 ### Contract names from build output
 
-Mount your build output read-only and Xylem shows contract names in place of addresses, across the UI. The footer shows how many contracts were loaded, and an address page explains how its name was matched. Search also finds contracts by name.
+Mount your build output read-only and Xylem shows contract names in place of addresses, across the UI. The footer shows how many contracts were loaded, and an address page explains how its name was matched. Search also finds deployed contracts by name (from Foundry broadcast files).
 
 | Mount point | Source |
 |-------------|--------|

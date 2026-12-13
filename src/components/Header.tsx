@@ -8,13 +8,7 @@ import { GlobalSearch } from './GlobalSearch';
 import { ThemeToggle } from './ThemeToggle';
 import { useBlockStore } from '../store/blockStore';
 import { useNetworkStore } from '../store/networkStore';
-
-const PILL = {
-  ws: { text: 'Live (WS)', live: true },
-  polling: { text: 'Live (polling)', live: true },
-  disconnected: { text: 'Disconnected', live: false },
-  connecting: { text: 'Connecting…', live: false },
-} as const;
+import { STATUS_PILL } from '../lib/streamStatus';
 
 export const Header = () => {
   const { status, lastError } = useBlockStore();
@@ -34,7 +28,7 @@ export const Header = () => {
     }
   };
 
-  const pill = PILL[status];
+  const pill = STATUS_PILL[status];
 
   return (
     <header className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 sticky top-0 z-50 shadow-sm/50 backdrop-blur-sm bg-white/90 dark:bg-gray-900/90 supports-[backdrop-filter]:bg-white/60 dark:supports-[backdrop-filter]:bg-gray-900/60 transition-colors duration-200">

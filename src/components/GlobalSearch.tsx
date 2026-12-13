@@ -102,7 +102,7 @@ export const GlobalSearch = () => {
       </div>
       {noMatch && (
         <p role="status" className="absolute left-0 top-full mt-1 text-xs text-red-600 dark:text-red-400">
-          Not a hash, block number or address
+          Not a hash, block number, address or deployed contract name
         </p>
       )}
     </form>

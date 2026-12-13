@@ -4,6 +4,13 @@ export type StreamEvent =
   | { type: 'ws-error' }
   | { type: 'rpc-error' };
 
+export const STATUS_PILL = {
+  ws: { text: 'Live (WS)', live: true },
+  polling: { text: 'Live (polling)', live: true },
+  disconnected: { text: 'Disconnected', live: false },
+  connecting: { text: 'Connecting…', live: false },
+} as const satisfies Record<StreamStatus, { text: string; live: boolean }>;
+
 export function nextStatus(current: StreamStatus, event: StreamEvent): StreamStatus {
   switch (event.type) {
     case 'rpc-ok':

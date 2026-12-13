@@ -111,7 +111,7 @@ export const TransactionDetails = () => {
         </div>
         {artifactsStatus === 'unavailable' && getAppConfig().source === 'runtime' && (
           <p className="px-4 py-2 text-xs text-gray-500 dark:text-gray-400 border-t border-gray-100 dark:border-gray-800">
-            Mount your build output at /artifacts to decode this.
+            Mount your build output at /artifacts to show contract names.
           </p>
         )}
       </div>
