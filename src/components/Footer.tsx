@@ -1,7 +1,9 @@
 import { Github, Heart } from 'lucide-react';
 import pkg from '../../package.json';
+import { useArtifactStore } from '../store/artifactStore';
 
 export const Footer = () => {
+  const { status, registry, filesSkipped } = useArtifactStore();
   return (
     <footer className="border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 mt-auto transition-colors duration-200">
       <div className="container mx-auto px-4 py-8 max-w-7xl">
@@ -27,6 +29,12 @@ export const Footer = () => {
               <Github className="w-4 h-4" />
               <span>GitHub</span>
             </a>
+            {status === 'ready' && registry && (
+              <span className="text-xs text-gray-500 dark:text-gray-400">
+                {registry.contracts.length} contracts loaded
+                {filesSkipped > 0 && ` (${filesSkipped} files skipped)`}
+              </span>
+            )}
             <span className="text-xs text-gray-400 dark:text-gray-600 font-mono">
               v{pkg.version}
             </span>

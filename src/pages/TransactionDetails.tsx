@@ -7,6 +7,9 @@ import { useNetworkStore } from '../store/networkStore';
 import { CopyToClipboard } from '../components/CopyToClipboard';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { BackButton } from '../components/BackButton';
+import { AddressLabel } from '../components/AddressLabel';
+import { useArtifactStore } from '../store/artifactStore';
+import { getAppConfig } from '../config/runtime';
 import type { TxState } from '../lib/txView';
 
 const BADGE: Record<TxState, { label: string; cls: string; Icon: typeof Clock }> = {
@@ -21,6 +24,7 @@ export const TransactionDetails = () => {
 
   const { getActiveNetwork } = useNetworkStore();
   const activeNetwork = getActiveNetwork();
+  const artifactsStatus = useArtifactStore((s) => s.status);
 
   if (isLoading) return <div className="p-8 flex justify-center"><div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full"></div></div>;
   if (error) return <ErrorPanel title="Could not load transaction" error={error} onRetry={() => void refetch()} />;
@@ -70,20 +74,19 @@ export const TransactionDetails = () => {
                label="Timestamp"
                value={tx.timestamp !== null ? new Date(Number(tx.timestamp) * 1000).toLocaleString() : '—'}
              />
-             <DetailItem label="From" value={tx.from} link={`/address/${tx.from}`} copyValue={tx.from} />
+             <DetailItem label="From" value={<AddressLabel address={tx.from} />} />
              {tx.to ? (
-               <DetailItem label="To" value={tx.to} link={`/address/${tx.to}`} copyValue={tx.to} />
+               <DetailItem label="To" value={<AddressLabel address={tx.to} />} />
              ) : (
                <DetailItem
                  label="To"
                  value={
                    tx.createdContract ? (
-                     <>Contract creation: <Link to={`/address/${tx.createdContract}`} className="text-primary hover:underline">{tx.createdContract}</Link></>
+                     <>Contract creation: <AddressLabel address={tx.createdContract} /></>
                    ) : (
                      'Contract creation'
                    )
                  }
-                 copyValue={tx.createdContract ?? undefined}
                />
              )}
              <DetailItem label="Value" value={`${formatEther(tx.value)} ${activeNetwork.currency.symbol}`} />
@@ -106,6 +109,11 @@ export const TransactionDetails = () => {
         <div className="p-4 bg-gray-50 dark:bg-gray-800 font-mono text-xs text-gray-600 dark:text-gray-300 break-all max-h-60 overflow-y-auto transition-colors">
           {tx.input}
         </div>
+        {artifactsStatus === 'unavailable' && getAppConfig().source === 'runtime' && (
+          <p className="px-4 py-2 text-xs text-gray-500 dark:text-gray-400 border-t border-gray-100 dark:border-gray-800">
+            Mount your build output at /artifacts to decode this.
+          </p>
+        )}
       </div>
 
       {/* Logs */}
@@ -120,7 +128,7 @@ export const TransactionDetails = () => {
               <div key={index} className="p-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
                 <div className="flex items-center space-x-2 mb-2">
                   <span className="bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded text-xs font-bold">{index}</span>
-                  <span className="text-sm font-mono text-primary">{log.address}</span>
+                  <span className="text-sm font-mono"><AddressLabel address={log.address} /></span>
                 </div>
                 <div className="space-y-2">
                   <div className="flex space-x-2">

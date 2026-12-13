@@ -7,6 +7,7 @@ import { useNetworkStore } from '../store/networkStore';
 import { CopyToClipboard } from '../components/CopyToClipboard';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { BackButton } from '../components/BackButton';
+import { AddressLabel } from '../components/AddressLabel';
 
 export const BlockDetails = () => {
   const { blockNumber } = useParams();
@@ -33,7 +34,7 @@ export const BlockDetails = () => {
           <DetailItem icon={<Hash />} label="Block Hash" value={block.hash} copyValue={block.hash} />
           <DetailItem icon={<Clock />} label="Timestamp" value={new Date(Number(block.timestamp) * 1000).toLocaleString()} />
           <DetailItem icon={<Layers />} label="Parent Hash" value={block.parentHash} copyValue={block.parentHash} />
-          <DetailItem icon={<User />} label="Miner / Fee Recipient" value={block.miner} link={`/address/${block.miner}`} copyValue={block.miner} />
+          <DetailItem icon={<User />} label="Miner / Fee Recipient" value={<AddressLabel address={block.miner} />} />
           
           <DetailItem 
             icon={<Activity />} 
@@ -83,11 +84,11 @@ export const BlockDetails = () => {
                      <Link to={`/tx/${tx.hash}`}>{tx.hash.slice(0, 14)}...</Link>
                    </td>
                    <td className="px-6 py-4 font-mono text-gray-600 dark:text-gray-300">
-                     <Link to={`/address/${tx.from}`} className="hover:text-primary transition-colors">{tx.from.slice(0, 8)}...</Link>
+                     <AddressLabel address={tx.from} copy={false} truncate={8} />
                    </td>
                    <td className="px-6 py-4 font-mono text-gray-600 dark:text-gray-300">
                      {tx.to ? (
-                        <Link to={`/address/${tx.to}`} className="hover:text-primary transition-colors">{tx.to.slice(0, 8)}...</Link>
+                        <AddressLabel address={tx.to} copy={false} truncate={8} />
                      ) : (
                         <span className="text-gray-400 dark:text-gray-500">Contract Creation</span>
                      )}
@@ -115,7 +116,7 @@ export const BlockDetails = () => {
 interface DetailItemProps {
   icon?: ReactNode;
   label: string;
-  value: string;
+  value: ReactNode;
   link?: string;
   copyValue?: string;
 }

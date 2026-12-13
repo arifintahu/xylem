@@ -10,6 +10,7 @@ import type { SeenBlock } from '../lib/resetDetector';
 import { nextStatus } from '../lib/streamStatus';
 import type { StreamEvent } from '../lib/streamStatus';
 import { queryClient } from '../lib/queryClient';
+import { useArtifactStore } from '../store/artifactStore';
 
 const POLL_MS = 2000;
 
@@ -140,6 +141,7 @@ export const useBlockStream = () => {
     const resetEverything = () => {
       store.getState().chainReset();
       queryClient.clear();
+      void useArtifactStore.getState().load();
       lastSeen = null;
       void loadInitial();
       startWatch();

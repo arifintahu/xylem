@@ -4,6 +4,8 @@ import { Search, Loader2 } from 'lucide-react';
 import { isAddress, isHex } from 'viem';
 import { getHttpClient } from '../lib/client';
 import { useNetworkStore } from '../store/networkStore';
+import { useArtifactStore } from '../store/artifactStore';
+import { findAddressByName } from '../lib/nameSearch';
 
 export const GlobalSearch = () => {
   const [query, setQuery] = useState('');
@@ -60,6 +62,13 @@ export const GlobalSearch = () => {
         
         // Fallback to tx
         navigate(`/tx/${q}`);
+        setQuery('');
+        return;
+      }
+
+      const named = findAddressByName(q, useArtifactStore.getState().registry);
+      if (named) {
+        navigate(`/address/${named}`);
         setQuery('');
         return;
       }

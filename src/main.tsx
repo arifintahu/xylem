@@ -5,6 +5,7 @@ import App from './App.tsx'
 import { NoNetwork } from './components/NoNetwork.tsx'
 import { loadAppConfig, setAppConfig } from './config/runtime'
 import { useNetworkStore } from './store/networkStore'
+import { useArtifactStore } from './store/artifactStore'
 
 const config = await loadAppConfig(fetch, import.meta.env as Record<string, string | undefined>)
 setAppConfig(config)
@@ -14,6 +15,7 @@ if (config.source === 'none') {
   root = <NoNetwork />
 } else {
   useNetworkStore.getState().init(config.networks, new URLSearchParams(location.search).get('chain'))
+  void useArtifactStore.getState().load()
   root = <App />
 }
 

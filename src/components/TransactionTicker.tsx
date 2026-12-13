@@ -2,6 +2,7 @@ import { useBlockStore } from '../store/blockStore';
 import { formatEther } from 'viem';
 import { Link } from 'react-router-dom';
 import { useNetworkStore } from '../store/networkStore';
+import { AddressLabel } from './AddressLabel';
 
 export const TransactionTicker = () => {
   const { transactions, status } = useBlockStore();
@@ -19,10 +20,10 @@ export const TransactionTicker = () => {
                </Link>
                <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center space-x-1 truncate font-mono">
                  <span className="text-gray-400 dark:text-gray-500">From</span>
-                 <span className="text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 rounded px-1 transition-colors cursor-pointer">{tx.from.slice(0, 10)}...</span>
+                 <span className="text-gray-700 dark:text-gray-300 rounded px-1 min-w-0"><AddressLabel address={tx.from} copy={false} truncate={10} /></span>
                  <span className="text-gray-300 dark:text-gray-600">→</span>
                  <span className="text-gray-400 dark:text-gray-500">To</span>
-                 <span className="text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 rounded px-1 transition-colors cursor-pointer">{tx.to ? tx.to.slice(0, 10) + '...' : 'Contract Creation'}</span>
+                 <span className="text-gray-700 dark:text-gray-300 rounded px-1 min-w-0">{tx.to ? <AddressLabel address={tx.to} copy={false} truncate={10} /> : 'Contract Creation'}</span>
                </div>
              </div>
              <div className="flex flex-col items-end">
