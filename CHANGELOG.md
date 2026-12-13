@@ -16,7 +16,7 @@
 - Stream status (Live (WS), Live (polling), Disconnected) and a notice when the chain is reset.
 - "No network configured" screen when neither `config.json` nor `VITE_CHAIN_*` is set.
 - `examples/docker-compose.yml` with Anvil and Xylem.
-- Release workflow publishing the image on `v*.*.*` tags and `edge` from `main`.
+- Release workflow publishing the image only on `v*.*.*` tags.
 
 ### Fixed
 
