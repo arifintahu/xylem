@@ -9,8 +9,15 @@ import { ThemeToggle } from './ThemeToggle';
 import { useBlockStore } from '../store/blockStore';
 import { useNetworkStore } from '../store/networkStore';
 
+const PILL = {
+  ws: { text: 'Live (WS)', live: true },
+  polling: { text: 'Live (polling)', live: true },
+  disconnected: { text: 'Disconnected', live: false },
+  connecting: { text: 'Connecting…', live: false },
+} as const;
+
 export const Header = () => {
-  const { isConnected } = useBlockStore();
+  const { status, lastError } = useBlockStore();
   const { getActiveNetwork, networks } = useNetworkStore();
   const activeNetwork = getActiveNetwork();
   
@@ -27,6 +34,8 @@ export const Header = () => {
     }
   };
 
+  const pill = PILL[status];
+
   return (
     <header className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 sticky top-0 z-50 shadow-sm/50 backdrop-blur-sm bg-white/90 dark:bg-gray-900/90 supports-[backdrop-filter]:bg-white/60 dark:supports-[backdrop-filter]:bg-gray-900/60 transition-colors duration-200">
       <div className="container mx-auto px-4 h-16 flex items-center justify-between gap-4">
@@ -36,9 +45,9 @@ export const Header = () => {
             <span className="tracking-tight">Xylem</span>
           </Link>
           
-          <div className="hidden md:flex items-center space-x-2 text-xs font-medium px-3 py-1.5 bg-gray-50 dark:bg-gray-800 rounded-full border border-gray-200 dark:border-gray-700 shadow-sm transition-colors">
-             <div className={`w-2 h-2 rounded-full transition-colors duration-500 ${isConnected ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]' : 'bg-red-500'}`} />
-             <span className={isConnected ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}>{isConnected ? 'Live Stream' : 'Connecting...'}</span>
+          <div title={lastError ? `${activeNetwork.rpcUrl}\n${lastError}` : activeNetwork.rpcUrl} className="hidden md:flex items-center space-x-2 text-xs font-medium px-3 py-1.5 bg-gray-50 dark:bg-gray-800 rounded-full border border-gray-200 dark:border-gray-700 shadow-sm transition-colors">
+             <div className={`w-2 h-2 rounded-full transition-colors duration-500 ${pill.live ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]' : status === 'connecting' ? 'bg-yellow-500' : 'bg-red-500'}`} />
+             <span className={pill.live ? 'text-green-700 dark:text-green-400' : status === 'connecting' ? 'text-yellow-700 dark:text-yellow-400' : 'text-red-700 dark:text-red-400'}>{pill.text}</span>
              <span className="text-gray-300 dark:text-gray-600 mx-1">|</span>
              <span className="text-gray-500 dark:text-gray-400">{activeNetwork.name}</span>
           </div>

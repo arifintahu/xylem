@@ -1,13 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { getHttpClient } from '../lib/client';
 import { useNetworkStore } from '../store/networkStore';
+import { useBlockStore } from '../store/blockStore';
 
 export const useTransactionDetails = (hash: string | undefined) => {
   const { getActiveNetwork } = useNetworkStore();
   const activeNetwork = getActiveNetwork();
+  const epoch = useBlockStore((s) => s.epoch);
 
   return useQuery({
-    queryKey: ['transaction', activeNetwork.id, hash],
+    queryKey: ['transaction', activeNetwork.id, epoch, hash],
     queryFn: async () => {
       if (!hash) throw new Error('Hash required');
       const client = getHttpClient(activeNetwork);

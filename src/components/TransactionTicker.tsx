@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useNetworkStore } from '../store/networkStore';
 
 export const TransactionTicker = () => {
-  const { transactions } = useBlockStore();
+  const { transactions, status } = useBlockStore();
   const { getActiveNetwork } = useNetworkStore();
   const activeNetwork = getActiveNetwork();
 
@@ -35,8 +35,12 @@ export const TransactionTicker = () => {
       ))}
       {transactions.length === 0 && (
         <div className="p-12 text-center">
-          <div className="animate-pulse w-12 h-1 bg-gray-200 dark:bg-gray-700 rounded mx-auto mb-3"></div>
-          <p className="text-gray-400 dark:text-gray-500 text-sm">Waiting for transactions...</p>
+          {status === 'connecting' && (
+            <div className="animate-pulse w-12 h-1 bg-gray-200 dark:bg-gray-700 rounded mx-auto mb-3"></div>
+          )}
+          <p className="text-gray-400 dark:text-gray-500 text-sm">
+            {status === 'connecting' ? 'Waiting for transactions...' : status === 'disconnected' ? 'Disconnected' : 'Waiting for transactions'}
+          </p>
         </div>
       )}
     </div>

@@ -2,7 +2,7 @@ import { useBlockStore } from '../store/blockStore';
 import { Link } from 'react-router-dom';
 
 export const BlockList = () => {
-  const { blocks } = useBlockStore();
+  const { blocks, status } = useBlockStore();
 
   return (
     <div className="divide-y divide-gray-100 dark:divide-gray-800 max-h-[600px] overflow-y-auto">
@@ -28,8 +28,12 @@ export const BlockList = () => {
       ))}
       {blocks.length === 0 && (
         <div className="p-12 text-center">
-          <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full mx-auto mb-3"></div>
-          <p className="text-gray-400 dark:text-gray-500 text-sm">Waiting for blocks...</p>
+          {status === 'connecting' && (
+            <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full mx-auto mb-3"></div>
+          )}
+          <p className="text-gray-400 dark:text-gray-500 text-sm">
+            {status === 'connecting' ? 'Waiting for blocks...' : status === 'disconnected' ? 'Disconnected' : 'No blocks yet'}
+          </p>
         </div>
       )}
     </div>

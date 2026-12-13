@@ -1,13 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { getHttpClient } from '../lib/client';
 import { useNetworkStore } from '../store/networkStore';
+import { useBlockStore } from '../store/blockStore';
 
 export const useAddressDetails = (address: string | undefined) => {
   const { getActiveNetwork } = useNetworkStore();
   const activeNetwork = getActiveNetwork();
+  const epoch = useBlockStore((s) => s.epoch);
 
   return useQuery({
-    queryKey: ['address', activeNetwork.id, address],
+    queryKey: ['address', activeNetwork.id, epoch, address],
     queryFn: async () => {
       if (!address) throw new Error('Address required');
       const client = getHttpClient(activeNetwork);
