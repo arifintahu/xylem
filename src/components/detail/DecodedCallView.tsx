@@ -4,7 +4,7 @@ import type { DecodedValue } from '../../decode/value';
 import { AddressLabel } from '../AddressLabel';
 import { DecodedArgs } from './DecodedArgs';
 
-const shorten = (v: string) => (v.length > 20 ? `${v.slice(0, 20)}…` : v);
+const shorten = (v: string) => (v.length > 20 ? `${v.slice(0, 20)}\u2026` : v);
 
 const Compact = ({ value }: { value: DecodedValue }) => {
   switch (value.kind) {
@@ -19,9 +19,9 @@ const Compact = ({ value }: { value: DecodedValue }) => {
     case 'bytes':
       return <span title={value.value}>{shorten(value.value)}</span>;
     case 'array':
-      return <>[…{value.items.length}]</>;
+      return <>{`[\u2026${value.items.length}]`}</>;
     case 'tuple':
-      return <>{'{…}'}</>;
+      return <>{'{\u2026}'}</>;
   }
 };
 
