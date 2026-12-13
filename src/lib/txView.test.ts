@@ -17,18 +17,32 @@ const okReceipt = {
 
 describe('toTxView', () => {
   it('mined success', () =>
-    expect(toTxView(tx, okReceipt, 1700000000n)).toMatchObject({
+    expect(toTxView(tx, okReceipt, { timestamp: 1700000000n })).toMatchObject({
       state: 'success', gasUsed: 21000n, createdContract: null, gasLimit: 21000n, timestamp: 1700000000n, blockNumber: 5n,
     }));
   it('reverted', () =>
-    expect(toTxView(tx, { ...okReceipt, status: 'reverted' }, 1n).state).toBe('reverted'));
+    expect(toTxView(tx, { ...okReceipt, status: 'reverted' }, { timestamp: 1n }).state).toBe('reverted'));
   it('contract creation', () =>
-    expect(toTxView({ ...tx, to: null } as unknown as Transaction, { ...okReceipt, status: 'reverted', contractAddress: C } as TransactionReceipt, 1n))
+    expect(toTxView({ ...tx, to: null } as unknown as Transaction, { ...okReceipt, status: 'reverted', contractAddress: C } as TransactionReceipt, { timestamp: 1n }))
       .toMatchObject({ to: null, createdContract: C, state: 'reverted' }));
   it('createdContract ignored when to is set', () =>
-    expect(toTxView(tx, { ...okReceipt, contractAddress: C } as TransactionReceipt, 1n).createdContract).toBeNull());
+    expect(toTxView(tx, { ...okReceipt, contractAddress: C } as TransactionReceipt, { timestamp: 1n }).createdContract).toBeNull());
   it('pending has no receipt fields', () =>
     expect(toTxView({ ...tx, blockNumber: null } as unknown as Transaction, null, null)).toMatchObject({
       state: 'pending', gasUsed: null, effectiveGasPrice: null, blockNumber: null, timestamp: null, logs: [],
+    }));
+  it('carries type, index and fee fields; base fee from the block', () =>
+    expect(
+      toTxView(
+        { ...tx, type: 'eip1559', transactionIndex: 2, maxFeePerGas: 9n, maxPriorityFeePerGas: 1n } as unknown as Transaction,
+        okReceipt,
+        { timestamp: 1n, baseFeePerGas: 5n },
+      ),
+    ).toMatchObject({
+      type: 'eip1559', transactionIndex: 2, maxFeePerGas: 9n, maxPriorityFeePerGas: 1n, gasPrice: null, baseFeePerGas: 5n,
+    }));
+  it('legacy tx has gasPrice; missing block gives null base fee and timestamp', () =>
+    expect(toTxView({ ...tx, type: 'legacy', gasPrice: 4n } as unknown as Transaction, okReceipt, null)).toMatchObject({
+      type: 'legacy', gasPrice: 4n, maxFeePerGas: null, baseFeePerGas: null, timestamp: null, transactionIndex: null,
     }));
 });
