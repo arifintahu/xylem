@@ -31,7 +31,7 @@ export const AddressLabel = ({ address, link = true, copy = true, truncate }: Ad
           {shown}
         </span>
       )}
-      {note && <span className="text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap">unverified</span>}
+      {note && <span className="text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap">{note}</span>}
       {copy && <CopyToClipboard text={address} />}
     </span>
   );

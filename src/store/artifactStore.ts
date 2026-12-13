@@ -19,10 +19,13 @@ interface ArtifactState {
   load: () => Promise<void>;
 }
 
+type CrawlStorage = { getItem(k: string): string | null; setItem(k: string, v: string): void };
+
 /** sessionStorage, tolerating a missing or full store. */
 function sessionCache(): CrawlCache | undefined {
   try {
-    const s = window.sessionStorage;
+    const s = (globalThis as { sessionStorage?: CrawlStorage }).sessionStorage;
+    if (!s) return undefined;
     return {
       get: (k) => {
         try {
@@ -59,7 +62,8 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
       set({ status: 'unavailable', registry: null, filesRead: 0, filesSkipped: 0, generation: get().generation + 1 });
       return;
     }
-    set({ status: 'loading' });
+    // Drop the old registry now: names must come only from the new crawl, never from the previous chain or run.
+    set({ status: 'loading', registry: null, filesRead: 0, filesSkipped: 0, generation: get().generation + 1 });
     try {
       const chainId = useNetworkStore.getState().getActiveNetwork().chainId;
       const result = await crawlArtifacts(artifactsUrl, chainId, fetch.bind(globalThis), sessionCache());
@@ -78,6 +82,12 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
     }
   },
 }));
+
+// Labels belong to one chain id: reload when the user switches network. Changes before the first load()
+// (startup init) are ignored; main.tsx starts that load.
+useNetworkStore.subscribe((state, prev) => {
+  if (loadToken > 0 && state.activeNetworkId !== prev.activeNetworkId) void useArtifactStore.getState().load();
+});
 
 export function useResolution(address: `0x${string}` | null | undefined): Resolution | undefined {
   const registry = useArtifactStore((s) => s.registry);
