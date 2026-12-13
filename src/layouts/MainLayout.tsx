@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useNavigate } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { ResetNotice } from '../components/ResetNotice';
@@ -10,7 +10,8 @@ import { useThemeStore } from '../store/themeStore';
 export const MainLayout = () => {
   useBlockStream(); // Start the block stream globally
   
-  const { getActiveNetwork, chainError, networks } = useNetworkStore();
+  const { getActiveNetwork, chainError, networks, setActiveNetwork } = useNetworkStore();
+  const navigate = useNavigate();
   const activeNetwork = getActiveNetwork();
   const { theme } = useThemeStore();
 
@@ -39,6 +40,16 @@ export const MainLayout = () => {
               Chain <code className="font-mono">{chainError}</code> is not configured. Configured chains:{' '}
               {networks.map((n) => `${n.name} (${n.chainId})`).join(', ')}
             </p>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveNetwork(networks[0].id);
+                navigate({ search: '' }, { replace: true });
+              }}
+              className="mt-4 px-4 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:opacity-90 transition-opacity"
+            >
+              Continue with {networks[0].name}
+            </button>
           </div>
         ) : (
           <Outlet />

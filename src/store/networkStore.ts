@@ -33,12 +33,14 @@ export const useNetworkStore = create<NetworkState>()(
       init: (networks, chainParam) => {
         const picked = pickActiveNetworkId(networks, get().activeNetworkId || undefined, chainParam);
         if ('error' in picked) {
-          set({ networks, activeNetworkId: networks[0].id, chainError: picked.chainParam });
+          // Keep the user's saved choice (if still valid) so a bad link does not overwrite it.
+          const kept = networks.find((n) => n.id === get().activeNetworkId) ?? networks[0];
+          set({ networks, activeNetworkId: kept.id, chainError: picked.chainParam });
         } else {
           set({ networks, activeNetworkId: picked.id, chainError: null });
         }
       },
-      setActiveNetwork: (id) => set({ activeNetworkId: id }),
+      setActiveNetwork: (id) => set({ activeNetworkId: id, chainError: null }),
       getActiveNetwork: () => {
         const { networks, activeNetworkId } = get();
         return networks.find((n) => n.id === activeNetworkId) || networks[0];
