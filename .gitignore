@@ -25,4 +25,4 @@ dist-ssr
 *.sw?
 
 PLAN.md
-config/config.json
+public/config.json

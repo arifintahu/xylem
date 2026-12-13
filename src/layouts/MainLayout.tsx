@@ -9,7 +9,7 @@ import { useThemeStore } from '../store/themeStore';
 export const MainLayout = () => {
   useBlockStream(); // Start the block stream globally
   
-  const { getActiveNetwork } = useNetworkStore();
+  const { getActiveNetwork, chainError, networks } = useNetworkStore();
   const activeNetwork = getActiveNetwork();
   const { theme } = useThemeStore();
 
@@ -30,7 +30,17 @@ export const MainLayout = () => {
     <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-950 font-sans text-gray-900 dark:text-gray-100 selection:bg-green-100 dark:selection:bg-green-900 selection:text-green-900 dark:selection:text-green-100 transition-colors duration-200">
       <Header />
       <main className="container mx-auto px-4 py-8 max-w-7xl flex-1">
-        <Outlet />
+        {chainError !== null ? (
+          <div role="alert" className="rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-6">
+            <h1 className="text-lg font-semibold mb-2">Unknown chain</h1>
+            <p>
+              Chain <code className="font-mono">{chainError}</code> is not configured. Configured chains:{' '}
+              {networks.map((n) => `${n.name} (${n.chainId})`).join(', ')}
+            </p>
+          </div>
+        ) : (
+          <Outlet />
+        )}
       </main>
       <Footer />
     </div>

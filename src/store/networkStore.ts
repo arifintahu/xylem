@@ -1,11 +1,25 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { getNetworks, type Network } from '../config/network';
+import type { Network } from '../config/network';
+
+export function pickActiveNetworkId(
+  networks: Network[],
+  persistedId: string | undefined,
+  chainParam: string | null,
+): { id: string } | { error: 'unknown-chain'; chainParam: string } {
+  if (chainParam !== null) {
+    const match = networks.find((n) => n.chainId === Number(chainParam));
+    return match ? { id: match.id } : { error: 'unknown-chain', chainParam };
+  }
+  const persisted = networks.find((n) => n.id === persistedId);
+  return { id: (persisted ?? networks[0]).id };
+}
 
 interface NetworkState {
   networks: Network[];
   activeNetworkId: string;
-  addNetwork: (network: Network) => void;
+  chainError: string | null;
+  init: (networks: Network[], chainParam: string | null) => void;
   setActiveNetwork: (id: string) => void;
   getActiveNetwork: () => Network;
 }
@@ -13,10 +27,17 @@ interface NetworkState {
 export const useNetworkStore = create<NetworkState>()(
   persist(
     (set, get) => ({
-      networks: getNetworks(),
-      activeNetworkId: getNetworks()[0].id,
-      addNetwork: (network) =>
-        set((state) => ({ networks: [...state.networks, network] })),
+      networks: [],
+      activeNetworkId: '',
+      chainError: null,
+      init: (networks, chainParam) => {
+        const picked = pickActiveNetworkId(networks, get().activeNetworkId || undefined, chainParam);
+        if ('error' in picked) {
+          set({ networks, activeNetworkId: networks[0].id, chainError: picked.chainParam });
+        } else {
+          set({ networks, activeNetworkId: picked.id, chainError: null });
+        }
+      },
       setActiveNetwork: (id) => set({ activeNetworkId: id }),
       getActiveNetwork: () => {
         const { networks, activeNetworkId } = get();
@@ -25,6 +46,12 @@ export const useNetworkStore = create<NetworkState>()(
     }),
     {
       name: 'network-storage',
+      version: 2,
+      partialize: (s) => ({ activeNetworkId: s.activeNetworkId }),
+      migrate: (persisted) => {
+        const id = (persisted as { activeNetworkId?: unknown } | null)?.activeNetworkId;
+        return typeof id === 'string' ? { activeNetworkId: id } : {};
+      },
     }
   )
 );

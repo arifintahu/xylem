@@ -25,7 +25,7 @@ export const useBlockStream = () => {
         },
       },
       blockExplorers: {
-        default: { name: 'Explorer', url: activeNetwork.blockExplorerBaseUrl },
+        default: { name: 'Explorer', url: activeNetwork.blockExplorerBaseUrl || '' },
       },
     });
 

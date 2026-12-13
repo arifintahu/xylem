@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Loader2 } from 'lucide-react';
-import { isAddress, isHex, createPublicClient, http } from 'viem';
+import { isAddress, isHex } from 'viem';
+import { getHttpClient } from '../lib/client';
 import { useNetworkStore } from '../store/networkStore';
 
 export const GlobalSearch = () => {
@@ -31,10 +32,7 @@ export const GlobalSearch = () => {
 
       if (isHex(q) && q.length === 66) {
         const network = getActiveNetwork();
-        // Create a temporary client to check
-        const client = createPublicClient({ 
-            transport: http(network.rpcUrl) 
-        });
+        const client = getHttpClient(network);
         
         try {
             const tx = await client.getTransaction({ hash: q });

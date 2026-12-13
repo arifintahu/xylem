@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { createPublicClient, http } from 'viem';
+import { getHttpClient } from '../lib/client';
 import { useNetworkStore } from '../store/networkStore';
 
 export const useTransactionDetails = (hash: string | undefined) => {
@@ -10,9 +10,7 @@ export const useTransactionDetails = (hash: string | undefined) => {
     queryKey: ['transaction', activeNetwork.id, hash],
     queryFn: async () => {
       if (!hash) throw new Error('Hash required');
-      const client = createPublicClient({ 
-          transport: http(activeNetwork.rpcUrl) 
-      });
+      const client = getHttpClient(activeNetwork);
       
       const txPromise = client.getTransaction({ hash: hash as `0x${string}` });
       const receiptPromise = client.getTransactionReceipt({ hash: hash as `0x${string}` });

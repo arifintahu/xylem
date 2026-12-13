@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { createPublicClient, http } from 'viem';
+import { getHttpClient } from '../lib/client';
 import { useNetworkStore } from '../store/networkStore';
 
 export const useBlockDetails = (blockNumberOrHash: string | undefined) => {
@@ -11,9 +11,7 @@ export const useBlockDetails = (blockNumberOrHash: string | undefined) => {
     queryFn: async () => {
       if (!blockNumberOrHash) throw new Error('Block number or hash required');
       
-      const client = createPublicClient({ 
-          transport: http(activeNetwork.rpcUrl) 
-      });
+      const client = getHttpClient(activeNetwork);
       
       const isHash = blockNumberOrHash.length === 66;
       
