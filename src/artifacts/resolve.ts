@@ -69,6 +69,7 @@ async function readImplementation(
   return `0x${word.slice(2).padStart(64, '0').slice(-40).toLowerCase()}`
 }
 
+/** Rejects only when reading the address's own code fails. */
 export async function resolveAddress(
   address: `0x${string}`,
   registry: Registry,
@@ -81,13 +82,19 @@ export async function resolveAddress(
 
   const implementation = await readImplementation(address, chain)
   if (implementation) {
-    const implCode = await chain.getCode(implementation)
+    let implCode: `0x${string}` = '0x'
+    try {
+      implCode = await chain.getCode(implementation)
+    } catch {
+      // Fall back to the address's own resolution.
+    }
     if (implCode !== '0x') {
       const impl = identify(implementation, implCode, registry)
       if (impl.kind === 'contract') {
         return {
           kind: 'proxy',
           name: own.kind === 'contract' || own.kind === 'label-only' ? own.name : null,
+          nameVerified: own.kind === 'contract',
           implementation,
           implementationName: impl.name,
           abi: impl.abi,

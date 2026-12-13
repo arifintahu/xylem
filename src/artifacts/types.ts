@@ -40,6 +40,8 @@ export type Resolution =
   | {
       kind: 'proxy'
       name: string | null
+      /** True only when `name` came from a bytecode-verified contract; false for broadcast-label-only or null. */
+      nameVerified: boolean
       implementation: `0x${string}`
       implementationName: string
       abi: Abi

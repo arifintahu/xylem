@@ -86,7 +86,7 @@ describe('resolveAddress', () => {
 
   it('proxy resolves to the implementation ABI', async () => {
     const res = await resolveAddress(proxyAddr, bare, proxied(vaultAddr))
-    expect(res).toMatchObject({ kind: 'proxy', name: null, implementationName: 'Vault', implementation: vaultAddr })
+    expect(res).toMatchObject({ kind: 'proxy', name: null, nameVerified: false, implementationName: 'Vault', implementation: vaultAddr })
     expect(res.kind === 'proxy' && res.abi).toBe(vault.abi)
   })
 
@@ -95,6 +95,7 @@ describe('resolveAddress', () => {
     expect(await resolveAddress(proxyAddr, r, proxied(vaultAddr))).toMatchObject({
       kind: 'proxy',
       name: 'ERC1967Proxy',
+      nameVerified: false,
       implementationName: 'Vault',
     })
   })
@@ -113,5 +114,43 @@ describe('resolveAddress', () => {
       },
     }
     expect(await resolveAddress(vaultAddr, reg, c)).toMatchObject({ kind: 'contract', name: 'Vault' })
+  })
+
+  it('a verified proxy name is flagged verified', async () => {
+    const r = buildRegistry([oracle, vault], [])
+    const implAt = oracleAddr
+    const c: ChainReader = {
+      ...chain,
+      getCode: async (a) => (a === proxyAddr ? code('oracle') : chain.getCode(a)),
+      getStorageAt: async (a) => (a === proxyAddr ? (`0x${'0'.repeat(24)}${vaultAddr.slice(2)}` as const) : ZERO),
+    }
+    void implAt
+    expect(await resolveAddress(proxyAddr, r, c)).toMatchObject({ kind: 'proxy', name: 'Oracle', nameVerified: true })
+  })
+
+  it('a throwing implementation getCode falls back to the own result', async () => {
+    const r = buildRegistry([oracle, vault], [{ address: proxyAddr, name: 'ERC1967Proxy' }])
+    const c: ChainReader = {
+      getCode: async (a) => {
+        if (a === vaultAddr) throw new Error('boom')
+        return chain.getCode(a)
+      },
+      getStorageAt: proxied(vaultAddr).getStorageAt,
+    }
+    expect(await resolveAddress(proxyAddr, r, c)).toEqual({ kind: 'label-only', name: 'ERC1967Proxy' })
+  })
+
+  it('Foundry and Hardhat Vault both loaded still resolve, not ambiguous', async () => {
+    const hh = parseArtifact('hardhat/contracts/Vault.sol/Vault.json', fx('artifacts/hardhat/contracts/Vault.sol/Vault.json'))!
+    const r = buildRegistry([oracle, vault, hh], [])
+    expect(await resolveAddress(vaultAddr, r, chain)).toMatchObject({ kind: 'contract', name: 'Vault' })
+  })
+
+  it('a label name with two artifacts accepts the one that matches the code', async () => {
+    const other: ContractArtifact = { ...oracle, name: 'Vault' }
+    const r = buildRegistry([other, vault], labels)
+    const res = await resolveAddress(vaultAddr, r, chain)
+    expect(res).toMatchObject({ kind: 'contract', name: 'Vault', via: 'label' })
+    expect(res.kind === 'contract' && res.abi).toBe(vault.abi)
   })
 })
