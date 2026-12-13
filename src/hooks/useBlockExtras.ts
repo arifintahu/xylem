@@ -3,10 +3,9 @@ import { formatTransactionReceipt, type RpcTransactionReceipt, type TransactionR
 import { getHttpClient } from '../lib/client';
 import { createLimiter } from '../lib/limit';
 import { rawRequest } from '../rpc/raw';
-import { getCapability, withCapability } from '../rpc/capabilities';
-import { countInternalCalls, normalizeCallTree } from '../trace/callTree';
-import { useNetworkStore } from '../store/networkStore';
-import { useBlockStore } from '../store/blockStore';
+import { classifyRpcError, getCapability, withCapability } from '../rpc/capabilities';
+import { countBlockInternalCalls } from '../trace/callTree';
+import { useQueryCtx } from './useQueryCtx';
 
 const MAX_TXS = 200;
 const CONCURRENCY = 8;
@@ -16,14 +15,8 @@ interface BlockLike {
   transactions: { hash: `0x${string}` }[];
 }
 
-function useCtx() {
-  const network = useNetworkStore((s) => s.getActiveNetwork)();
-  const epoch = useBlockStore((s) => s.epoch);
-  return { network, epoch };
-}
-
 export function useBlockReceipts(block: BlockLike | undefined) {
-  const { network, epoch } = useCtx();
+  const { network, epoch } = useQueryCtx();
   return useQuery<{ receipts: TransactionReceipt[] | null; skipped: boolean }>({
     queryKey: ['blockReceipts', network.id, epoch, block?.number.toString()],
     queryFn: async () => {
@@ -40,8 +33,10 @@ export function useBlockReceipts(block: BlockLike | undefined) {
             `0x${block!.number.toString(16)}`,
           ]);
           if (!Array.isArray(raw)) throw new Error('eth_getBlockReceipts returned no receipts');
+          if (raw.length !== txs.length) throw new Error('eth_getBlockReceipts returned a different receipt count');
           return raw.map((r) => formatTransactionReceipt(r));
         },
+        // All-or-nothing: fee totals need every receipt, so one failure fails the query.
         () => Promise.all(txs.map((t) => limited(() => client.getTransactionReceipt({ hash: t.hash })))),
       );
       return { receipts, skipped: false };
@@ -52,21 +47,8 @@ export function useBlockReceipts(block: BlockLike | undefined) {
   });
 }
 
-/** Per-tx `debug_traceTransaction` roots; null when the node lacks call tracing. */
-async function traceEach(network: ReturnType<typeof useCtx>['network'], hashes: `0x${string}`[]) {
-  const limited = createLimiter(CONCURRENCY);
-  const roots = await withCapability(network.rpcUrl, 'callTracer', () =>
-    Promise.all(
-      hashes.map((h) =>
-        limited(() => rawRequest(network, 'debug_traceTransaction', [h, { tracer: 'callTracer' }])),
-      ),
-    ),
-  );
-  return roots;
-}
-
 export function useBlockInternalCalls(block: BlockLike | undefined) {
-  const { network, epoch } = useCtx();
+  const { network, epoch } = useQueryCtx();
   return useQuery<{ supported: boolean; count: number | null; skipped: boolean }>({
     queryKey: ['blockInternalCalls', network.id, epoch, block?.number.toString()],
     queryFn: async () => {
@@ -76,27 +58,37 @@ export function useBlockInternalCalls(block: BlockLike | undefined) {
       if (getCapability(network.rpcUrl, 'callTracer') === false) {
         return { supported: false, count: null, skipped: false };
       }
-      const sum = (raws: unknown[]) =>
-        raws.reduce<number>((n, raw) => {
-          const root = normalizeCallTree(raw);
-          return n + (root ? countInternalCalls(root) : 0);
-        }, 0);
 
-      const hashes = txs.map((t) => t.hash);
-      const viaBlock = await withCapability<unknown[]>(network.rpcUrl, 'traceBlock', async () => {
-        const items = await rawRequest<Array<{ result?: unknown }> | null>(
-          network,
-          'debug_traceBlockByNumber',
-          [`0x${block!.number.toString(16)}`, { tracer: 'callTracer' }],
-        );
-        if (!Array.isArray(items)) throw new Error('debug_traceBlockByNumber returned no traces');
-        return items.map((i) => i?.result);
+      const viaBlock = await withCapability<number | null>(network.rpcUrl, 'traceBlock', async () => {
+        const items = await rawRequest<unknown>(network, 'debug_traceBlockByNumber', [
+          `0x${block!.number.toString(16)}`,
+          { tracer: 'callTracer' },
+        ]);
+        return countBlockInternalCalls(items, txs.length);
       });
-      if (viaBlock) return { supported: true, count: sum(viaBlock), skipped: false };
+      // null from withCapability = traceBlock unsupported; a null count = incomplete result (never a partial number).
+      if (viaBlock !== null) return { supported: true, count: viaBlock, skipped: false };
+      if (getCapability(network.rpcUrl, 'traceBlock') === true) return { supported: true, count: null, skipped: false };
 
-      const roots = await traceEach(network, hashes);
-      if (!roots) return { supported: false, count: null, skipped: false };
-      return { supported: true, count: sum(roots), skipped: false };
+      const limited = createLimiter(CONCURRENCY);
+      const perTx = await withCapability<{ roots: unknown[] | null }>(network.rpcUrl, 'callTracer', async () => {
+        const settled = await Promise.allSettled(
+          txs.map((t) =>
+            limited(() => rawRequest(network, 'debug_traceTransaction', [t.hash, { tracer: 'callTracer' }])),
+          ),
+        );
+        const unsupported = settled.find((r) => r.status === 'rejected' && classifyRpcError(r.reason) === 'unsupported');
+        if (unsupported && unsupported.status === 'rejected') throw unsupported.reason;
+        if (settled.some((r) => r.status === 'rejected')) return { roots: null };
+        return { roots: settled.map((r) => (r as PromiseFulfilledResult<unknown>).value) };
+      });
+      if (!perTx) return { supported: false, count: null, skipped: false };
+      if (!perTx.roots) return { supported: true, count: null, skipped: false };
+      return {
+        supported: true,
+        count: countBlockInternalCalls(perTx.roots.map((result) => ({ result })), txs.length),
+        skipped: false,
+      };
     },
     enabled: !!block,
     staleTime: Infinity,

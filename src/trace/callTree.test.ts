@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  countBlockInternalCalls,
   countInternalCalls,
   findRevertFrame,
   internalTransfers,
@@ -113,5 +114,19 @@ describe('findRevertFrame', () => {
   it('returns the root when only it failed, null when nothing failed', () => {
     expect(findRevertFrame(normalizeCallTree(anvilBorrow)!)!.id).toBe('0');
     expect(findRevertFrame(normalizeCallTree(anvilDeposit)!)).toBeNull();
+  });
+});
+
+describe('countBlockInternalCalls', () => {
+  const leaf = { from: '0x1', to: '0x2', type: 'CALL', value: '0x0' };
+  const withOne = { ...leaf, calls: [leaf] };
+  it('sums both item shapes', () =>
+    expect(countBlockInternalCalls([{ result: withOne }, { txHash: '0xab', result: withOne }, { result: leaf }], 3)).toBe(2));
+  it('null when an item has an error instead of a result', () =>
+    expect(countBlockInternalCalls([{ result: withOne }, { txHash: '0xab', error: 'boom' }], 2)).toBeNull());
+  it('null on length mismatch', () => expect(countBlockInternalCalls([{ result: withOne }], 2)).toBeNull());
+  it('null when not an array', () => {
+    expect(countBlockInternalCalls(null, 1)).toBeNull();
+    expect(countBlockInternalCalls({ result: withOne }, 1)).toBeNull();
   });
 });

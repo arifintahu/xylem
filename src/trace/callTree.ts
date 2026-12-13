@@ -110,6 +110,21 @@ export function countInternalCalls(root: CallFrame): number {
   return n - 1;
 }
 
+/**
+ * Sum of internal calls over a `debug_traceBlockByNumber` result (items `{ result }` or `{ txHash, result }`).
+ * Null unless every transaction has a normalisable result: a partial sum would read as fact.
+ */
+export function countBlockInternalCalls(items: unknown, txCount: number): number | null {
+  if (!Array.isArray(items) || items.length !== txCount) return null;
+  let total = 0;
+  for (const item of items) {
+    const root = isRecord(item) ? normalizeCallTree(item.result) : null;
+    if (!root) return null;
+    total += countInternalCalls(root);
+  }
+  return total;
+}
+
 /** The deepest frame with an error (first in depth-first order on ties), else null. */
 export function findRevertFrame(root: CallFrame): CallFrame | null {
   let best: CallFrame | null = null;

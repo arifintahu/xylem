@@ -5,20 +5,13 @@ import { withCapability } from '../rpc/capabilities';
 import { normalizeCallTree, type CallFrame } from '../trace/callTree';
 import { normalizeStateDiff, type AccountChange } from '../trace/stateDiff';
 import type { TxView } from '../lib/txView';
-import { useNetworkStore } from '../store/networkStore';
-import { useBlockStore } from '../store/blockStore';
+import { useQueryCtx } from './useQueryCtx';
 
 const retryOnce = (count: number) => count < 1;
 
-function useCtx() {
-  const network = useNetworkStore((s) => s.getActiveNetwork)();
-  const epoch = useBlockStore((s) => s.epoch);
-  return { network, epoch };
-}
-
-/** Mined transactions only: pending ones have no trace. */
-export function useCallTree(hash?: string, mined = true) {
-  const { network, epoch } = useCtx();
+/** `mined` is required: pending transactions have no trace. */
+export function useCallTree(hash: string | undefined, mined: boolean) {
+  const { network, epoch } = useQueryCtx();
   return useQuery<{ supported: boolean; root: CallFrame | null }>({
     queryKey: ['callTree', network.id, epoch, hash],
     queryFn: async () => {
@@ -34,8 +27,8 @@ export function useCallTree(hash?: string, mined = true) {
   });
 }
 
-export function useStateDiff(hash?: string, feeRecipient?: string, mined = true) {
-  const { network, epoch } = useCtx();
+export function useStateDiff(hash: string | undefined, feeRecipient: string | undefined, mined: boolean) {
+  const { network, epoch } = useQueryCtx();
   return useQuery<{ supported: boolean; changes: AccountChange[] }>({
     queryKey: ['stateDiff', network.id, epoch, hash, feeRecipient],
     queryFn: async () => {
@@ -55,7 +48,7 @@ export function useStateDiff(hash?: string, feeRecipient?: string, mined = true)
 }
 
 export function useRawTx(hash?: string) {
-  const { network, epoch } = useCtx();
+  const { network, epoch } = useQueryCtx();
   return useQuery<{ tx: unknown; receipt: unknown }>({
     queryKey: ['rawTx', network.id, epoch, hash],
     queryFn: async () => {
@@ -84,9 +77,28 @@ function findRevertData(e: unknown): `0x${string}` | null {
   return null;
 }
 
-/** Replays a reverted tx with eth_call at the previous block to recover revert data when no tracer is available. */
+/** True when the error chain says the call reverted (as opposed to a network or node failure). */
+function isRevert(e: unknown): boolean {
+  let cur: unknown = e;
+  for (let depth = 0; depth < 10 && cur && typeof cur === 'object'; depth++) {
+    const o = cur as Record<string, unknown>;
+    if (o.name === 'ExecutionRevertedError' || o.code === 3) return true;
+    for (const k of ['message', 'shortMessage', 'details'] as const) {
+      const v = o[k];
+      if (typeof v === 'string' && /revert/i.test(v)) return true;
+    }
+    cur = o.cause;
+  }
+  return false;
+}
+
+/**
+ * Replays a reverted tx with eth_call at the previous block to recover revert data when no tracer is available.
+ * Replaying at blockNumber - 1 ignores earlier transactions of the same block, so the result may differ.
+ * Only "reverted without data" resolves to null; any other failure throws so no null is cached.
+ */
 export function useRevertReplay(view: TxView | null | undefined, enabled: boolean) {
-  const { network, epoch } = useCtx();
+  const { network, epoch } = useQueryCtx();
   return useQuery<`0x${string}` | null>({
     queryKey: ['revertReplay', network.id, epoch, view?.hash],
     queryFn: async () => {
@@ -103,7 +115,10 @@ export function useRevertReplay(view: TxView | null | undefined, enabled: boolea
         });
         return null;
       } catch (e) {
-        return findRevertData(e);
+        const data = findRevertData(e);
+        if (data) return data;
+        if (isRevert(e)) return null;
+        throw e;
       }
     },
     enabled: enabled && !!view && view.state === 'reverted' && view.blockNumber !== null && view.blockNumber > 0n,
