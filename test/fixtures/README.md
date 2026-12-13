@@ -36,6 +36,22 @@ File names: `anvil-{code-oracle,code-vault}.json`, `anvil-{deposit,borrow}-{tx,r
 `hardhat-borrow-parity-error.json`. `hardhat-*-trace.json` is the default (struct log) tracer;
 `hardhat-borrow-trace.json` is about 274 KB (786 struct logs).
 
+Block and state-diff files (the borrow is block 5; deploys are blocks 1-2, deposit 3, setPrice 4):
+`{anvil,hardhat}-{deposit,borrow}-prestate-diff.json` (`debug_traceTransaction` with `prestateTracer`, `diffMode: true`; `{pre, post}`),
+`{anvil,hardhat}-block5.json` (`eth_getBlockByNumber("0x5", true)`, full transactions),
+`anvil-block5-receipts.json` (`eth_getBlockReceipts`, array of one receipt), `anvil-block5-calltracer.json` (`debug_traceBlockByNumber` with `callTracer`,
+array of `{txHash, result}`), `hardhat-block5-receipts-error.json` and `hardhat-block5-calltracer-error.json` (both `-32004 Method ... is not supported`).
+
+Capability matrix (Anvil 1.7.1 / Hardhat 3.25.0):
+
+| Method | Anvil | Hardhat 3 |
+|---|---|---|
+| `debug_traceTransaction` + `callTracer` | yes | yes |
+| `debug_traceTransaction` + `prestateTracer` (`diffMode`) | yes | yes |
+| `trace_transaction` | yes | no (-32004) |
+| `eth_getBlockReceipts` | yes | no (-32004) |
+| `debug_traceBlockByNumber` + `callTracer` | yes | no (-32004) |
+
 ## Tool versions
 
 - forge / anvil / cast 1.7.1 (anvil commit `4072e48705af9d93e3c0f6e29e93b5e9a40caed8`), solc 0.8.28, Foundry default EVM `prague`, optimizer off.

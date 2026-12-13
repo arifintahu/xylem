@@ -1,0 +1,7 @@
+{
+  "code": -32004,
+  "message": "Method eth_getBlockReceipts is not supported",
+  "data": {
+    "message": "Method eth_getBlockReceipts is not supported"
+  }
+}

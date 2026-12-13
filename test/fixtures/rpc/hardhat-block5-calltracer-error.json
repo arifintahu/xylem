@@ -1,0 +1,7 @@
+{
+  "code": -32004,
+  "message": "Method debug_traceBlockByNumber is not supported",
+  "data": {
+    "message": "Method debug_traceBlockByNumber is not supported"
+  }
+}
