@@ -61,6 +61,11 @@ describe('rowMethod', () => {
     expect(rowMethod({ to, input: borrow }, null, null, registry)).toBe('borrow');
   });
 
+  it('shows the selector when the resolved ABI lacks the function, even if another contract has it', () => {
+    const other = parseAbi(['function getPrice() view returns (uint256)']);
+    expect(rowMethod({ to, input: borrow }, other, 'Oracle', registry)).toBe(borrow.slice(0, 10));
+  });
+
   it('shows the selector when nothing matches and Transfer for empty input', () => {
     expect(rowMethod({ to, input: '0xdeadbeef' }, null, null, null)).toBe('0xdeadbeef');
     expect(rowMethod({ to, input: '0x' }, null, null, null)).toBe('Transfer');

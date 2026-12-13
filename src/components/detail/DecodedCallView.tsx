@@ -55,7 +55,9 @@ const Decoding = ({ decoding }: { decoding: CallDecoding }) => {
     case 'not-in-abi':
       return (
         <div className="space-y-2">
-          <p>Not in {decoding.contractName || 'this contract'}&apos;s ABI</p>
+          <p>
+            <span className="font-mono">{decoding.selector}</span>: not in {decoding.contractName || 'this contract'}&apos;s ABI
+          </p>
           {decoding.candidate && (
             <div className="space-y-1">
               <p className="text-xs text-amber-700 dark:text-amber-300">matched by selector (other contract)</p>

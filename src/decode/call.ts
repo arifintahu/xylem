@@ -73,7 +73,6 @@ export function decodeReturn(output: `0x${string}`, abi: Abi | null, functionNam
 
 export function methodLabel(d: CallDecoding, isCreate: boolean): string {
   if (d.status === 'decoded') return d.name
-  if (d.status === 'not-in-abi' && d.candidate) return d.candidate.name
   if (d.status === 'empty') return 'Transfer'
   if (isCreate) return 'Create'
   if (d.status === 'raw') return d.selector ?? '0x'

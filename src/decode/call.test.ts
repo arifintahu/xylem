@@ -69,7 +69,13 @@ describe('decodeCall', () => {
     expect(methodLabel({ status: 'raw', selector: null }, true)).toBe('Create')
     expect(methodLabel(decodeCall('0xdeadbeef', null, null, reg), false)).toBe('0xdeadbeef')
     expect(methodLabel(decodeCall(borrowInput, vault.abi, 'Vault', reg), false)).toBe('borrow')
-    expect(methodLabel(decodeCall(borrowInput, oracle.abi, 'Oracle', reg), false)).toBe('borrow')
+    expect(methodLabel(decodeCall(borrowInput, null, null, reg), false)).toBe('borrow')
+  })
+
+  it('labels a call not in the ABI with its raw selector, even with a candidate', () => {
+    const d = decodeCall(borrowInput, oracle.abi, 'Oracle', reg)
+    expect(d).toMatchObject({ status: 'not-in-abi', candidate: { name: 'borrow' } })
+    expect(methodLabel(d, false)).toBe(borrowInput.slice(0, 10))
   })
 })
 
