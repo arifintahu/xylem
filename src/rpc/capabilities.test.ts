@@ -23,6 +23,21 @@ describe('classifyRpcError', () => {
     expect(classifyRpcError({ status: 500 })).toBe('transient');
     expect(classifyRpcError(null)).toBe('transient');
   });
+  it('treats missing transactions and blocks as transient', () => {
+    expect(classifyRpcError(new Error('transaction not found'))).toBe('transient');
+    expect(classifyRpcError(new Error('block not found'))).toBe('transient');
+  });
+  it('treats method-missing messages as unsupported', () => {
+    expect(classifyRpcError(new Error('Method not found'))).toBe('unsupported');
+    expect(
+      classifyRpcError(new Error('the method debug_traceTransaction does not exist/is not available')),
+    ).toBe('unsupported');
+  });
+  it('does not hang on a cyclic cause chain', () => {
+    const a: { cause?: unknown } = {};
+    a.cause = a;
+    expect(classifyRpcError(a)).toBe('transient');
+  });
   it('classifies the Hardhat error fixture as unsupported', () =>
     expect(classifyRpcError(fixture)).toBe('unsupported'));
   it('classifies a real viem RpcRequestError', () => {
@@ -51,6 +66,12 @@ describe('withCapability', () => {
     expect(await withCapability(url, 'traceBlock', primary, fallback)).toBe('fb');
     expect(primary).toHaveBeenCalledTimes(1);
     expect(fallback).toHaveBeenCalledTimes(2);
+    expect(getCapability(url, 'traceBlock')).toBe(false);
+  });
+  it('rejects when the fallback throws and keeps the capability false', async () => {
+    const primary = vi.fn().mockRejectedValue(unsupported());
+    const fallback = vi.fn().mockRejectedValue(new Error('fallback boom'));
+    await expect(withCapability(url, 'traceBlock', primary, fallback)).rejects.toThrow('fallback boom');
     expect(getCapability(url, 'traceBlock')).toBe(false);
   });
   it('does not cache a transient failure', async () => {
