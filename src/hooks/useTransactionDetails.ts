@@ -32,13 +32,12 @@ export const useTransactionDetails = (hash: string | undefined) => {
         if (!(e instanceof TransactionReceiptNotFoundError)) throw e;
       }
 
-      let timestamp: bigint | null = null;
+      let block = null;
       if (tx.blockNumber) {
-        const block = await client.getBlock({ blockNumber: tx.blockNumber });
-        timestamp = block.timestamp;
+        block = await client.getBlock({ blockNumber: tx.blockNumber });
       }
 
-      return toTxView(tx, receipt, timestamp);
+      return toTxView(tx, receipt, block);
     },
     enabled: !!hash,
     refetchInterval: (query) => (query.state.data?.state === 'pending' ? 2000 : false),

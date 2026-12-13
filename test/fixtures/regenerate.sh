@@ -77,3 +77,12 @@ for K in deposit borrow; do
     [ $K = borrow ] && save "$OUT/rpc/$P-$K-parity.json" trace_transaction "[\"$H\"]"
   fi
 done
+
+# State diffs per transaction, and block-level responses for the borrow block (block 5).
+for K in deposit borrow; do
+  if [ $K = deposit ]; then H=$DEP; else H=$BOR; fi
+  save "$OUT/rpc/$P-$K-prestate-diff.json" debug_traceTransaction "[\"$H\",{\"tracer\":\"prestateTracer\",\"tracerConfig\":{\"diffMode\":true}}]"
+done
+save "$OUT/rpc/$P-block5.json" eth_getBlockByNumber '["0x5",true]'
+save "$OUT/rpc/$P-block5-receipts.json" eth_getBlockReceipts '["0x5"]'
+save "$OUT/rpc/$P-block5-calltracer.json" debug_traceBlockByNumber '["0x5",{"tracer":"callTracer"}]'

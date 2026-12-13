@@ -17,12 +17,18 @@ export interface TxView {
   effectiveGasPrice: bigint | null;
   input: `0x${string}`;
   logs: Log[];
+  type: string;
+  transactionIndex: number | null;
+  gasPrice: bigint | null;
+  baseFeePerGas: bigint | null;
+  /** The block's miner (coinbase); null while pending. */
+  feeRecipient: `0x${string}` | null;
 }
 
 export function toTxView(
   tx: Transaction,
   receipt: TransactionReceipt | null,
-  timestamp: bigint | null,
+  block: { timestamp: bigint; baseFeePerGas?: bigint | null; miner?: `0x${string}` | null } | null,
 ): TxView {
   return {
     state: receipt ? (receipt.status === 'success' ? 'success' : 'reverted') : 'pending',
@@ -31,7 +37,7 @@ export function toTxView(
     to: tx.to ?? null,
     createdContract: tx.to ? null : (receipt?.contractAddress ?? null),
     blockNumber: tx.blockNumber ?? null,
-    timestamp,
+    timestamp: block?.timestamp ?? null,
     value: tx.value,
     nonce: tx.nonce,
     gasLimit: tx.gas,
@@ -39,5 +45,10 @@ export function toTxView(
     effectiveGasPrice: receipt?.effectiveGasPrice ?? null,
     input: tx.input,
     logs: receipt?.logs ?? [],
+    type: tx.type,
+    transactionIndex: tx.transactionIndex ?? null,
+    gasPrice: ('gasPrice' in tx ? tx.gasPrice : null) ?? null,
+    baseFeePerGas: block?.baseFeePerGas ?? null,
+    feeRecipient: block?.miner ?? null,
   };
 }

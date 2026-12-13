@@ -1,3 +1,4 @@
+import { createLimiter } from '../lib/limit'
 import { parseArtifact, parseBroadcast } from './parse'
 import type { BroadcastLabel, ContractArtifact } from './types'
 
@@ -52,21 +53,8 @@ export async function crawlArtifacts(
   const base = baseUrl.replace(/\/+$/, '')
   const urlOf = (segs: string[]) => [base, ...segs.map(encodeURIComponent)].join('/')
 
-  // Bounds in-flight requests (headers and body). A finishing task hands its slot
-  // straight to the next waiter, so `active` never exceeds MAX_CONCURRENT.
-  let active = 0
-  const waiting: Array<() => void> = []
-  async function limited<T>(task: () => Promise<T>): Promise<T> {
-    if (active < MAX_CONCURRENT) active++
-    else await new Promise<void>((r) => waiting.push(r))
-    try {
-      return await task()
-    } finally {
-      const next = waiting.shift()
-      if (next) next()
-      else active--
-    }
-  }
+  // Bounds in-flight requests (headers and body).
+  const limited = createLimiter(MAX_CONCURRENT)
 
   /** Fetches a URL and reads its JSON body inside one slot. */
   const fetchJson = (url: string): Promise<unknown> =>

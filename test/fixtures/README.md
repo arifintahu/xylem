@@ -33,8 +33,26 @@ The setPrice transaction (account #0 nonce 3) is sent but has no fixture.
 
 File names: `anvil-{code-oracle,code-vault}.json`, `anvil-{deposit,borrow}-{tx,receipt,calltracer,parity}.json`;
 `hardhat-{code-oracle,code-vault}.json`, `hardhat-{deposit,borrow}-{tx,receipt,trace,calltracer}.json`,
-`hardhat-borrow-parity-error.json`. `hardhat-*-trace.json` is the default (struct log) tracer;
+`hardhat-borrow-parity-error.json`;
+`{anvil,hardhat}-{deposit,borrow}-prestate-diff.json`, `{anvil,hardhat}-block5.json`, `anvil-block5-{receipts,calltracer}.json`,
+`hardhat-block5-{receipts,calltracer}-error.json`. `hardhat-*-trace.json` is the default (struct log) tracer;
 `hardhat-borrow-trace.json` is about 274 KB (786 struct logs).
+
+Block and state-diff files (the borrow is block 5; deploys are blocks 1-2, deposit 3, setPrice 4):
+`{anvil,hardhat}-{deposit,borrow}-prestate-diff.json` (`debug_traceTransaction` with `prestateTracer`, `diffMode: true`; `{pre, post}`),
+`{anvil,hardhat}-block5.json` (`eth_getBlockByNumber("0x5", true)`, full transactions),
+`anvil-block5-receipts.json` (`eth_getBlockReceipts`, array of one receipt), `anvil-block5-calltracer.json` (`debug_traceBlockByNumber` with `callTracer`,
+array of `{txHash, result}`), `hardhat-block5-receipts-error.json` and `hardhat-block5-calltracer-error.json` (both `-32004 Method ... is not supported`).
+
+Capability matrix (Anvil 1.7.1 / Hardhat 3.25.0):
+
+| Method | Anvil | Hardhat 3 |
+|---|---|---|
+| `debug_traceTransaction` + `callTracer` | yes | yes |
+| `debug_traceTransaction` + `prestateTracer` (`diffMode`) | yes | yes |
+| `trace_transaction` | yes | no (-32004) |
+| `eth_getBlockReceipts` | yes | no (-32004) |
+| `debug_traceBlockByNumber` + `callTracer` | yes | no (-32004) |
 
 ## Tool versions
 
@@ -56,6 +74,8 @@ sh test/fixtures/regenerate.sh anvil 8546
 (cd test/fixtures/hardhat-sample && npx hardhat node --port 8547) &
 sh test/fixtures/regenerate.sh hardhat 8547
 ```
+
+The script deploys contracts and sends transactions, so run it only against a fresh, throwaway node.
 
 Requires forge, anvil, cast, Node and npm on PATH. The script uses Anvil account #0 (public test key). Re-running against fresh nodes reproduces the committed files
 except block hashes and timestamps (`blockHash`, `blockTimestamp`, broadcast `timestamp` and `commit`); tx hashes, addresses, code, traces and artifacts are identical.
