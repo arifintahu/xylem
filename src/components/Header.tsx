@@ -13,7 +13,7 @@ const PILL = {
   ws: { text: 'Live (WS)', live: true },
   polling: { text: 'Live (polling)', live: true },
   disconnected: { text: 'Disconnected', live: false },
-  connecting: { text: 'Connecting…', live: false },
+  connecting: { text: 'Connectingâ€¦', live: false },
 } as const;
 
 export const Header = () => {

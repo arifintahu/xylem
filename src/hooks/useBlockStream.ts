@@ -41,9 +41,13 @@ export const useBlockStream = () => {
       if (cancelled) return;
       const { status, lastError, setStatus } = store.getState();
       const next = nextStatus(status, event);
-      if (event.type === 'rpc-ok') setStatus(next, null);
-      else if (event.type === 'ws-error' && status === 'disconnected') setStatus(next, lastError);
-      else setStatus(next, error ?? null);
+      let nextError: string | null;
+      if (event.type === 'rpc-ok') {
+        // Keep the WebSocket error on hover while polling because of it; clear it on leaving 'disconnected'.
+        nextError = wsFailed && status !== 'disconnected' ? lastError : null;
+      } else if (event.type === 'ws-error' && status === 'disconnected') nextError = lastError;
+      else nextError = error ?? null;
+      if (next !== status || nextError !== lastError) setStatus(next, nextError);
     };
 
     // An HTTP success only decides the status when the WebSocket is not (or no longer) the live transport.
@@ -146,18 +150,21 @@ export const useBlockStream = () => {
       polling = true;
       try {
         const wasDisconnected = store.getState().status === 'disconnected';
+        // Snapshot before asking the node: any block in it was already known to the node, so only a
+        // real reset can put `latest` below it. Later WS blocks must not leak into the comparison.
+        const seen = lastSeen;
         const latest = await http.getBlockNumber({ cacheTime: 0 });
         if (cancelled) return;
         let hashAtSeen: `0x${string}` | null = null;
-        if (lastSeen && latest >= lastSeen.number) {
+        if (seen && latest >= seen.number) {
           try {
-            hashAtSeen = (await http.getBlock({ blockNumber: lastSeen.number })).hash;
+            hashAtSeen = (await http.getBlock({ blockNumber: seen.number })).hash;
           } catch (e) {
             if (!(e instanceof BlockNotFoundError)) throw e;
           }
         }
         if (cancelled) return;
-        if (isChainReset(lastSeen, latest, hashAtSeen)) {
+        if (isChainReset(seen, latest, hashAtSeen)) {
           resetEverything();
           return;
         }
