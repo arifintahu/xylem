@@ -6,7 +6,7 @@ import { DecodedArgs } from './DecodedArgs';
 
 const shorten = (v: string) => (v.length > 20 ? `${v.slice(0, 20)}\u2026` : v);
 
-const Compact = ({ value }: { value: DecodedValue }) => {
+export const Compact = ({ value }: { value: DecodedValue }) => {
   switch (value.kind) {
     case 'address':
       return <AddressLabel address={value.value} copy={false} />;

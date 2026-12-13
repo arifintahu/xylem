@@ -23,12 +23,14 @@ export interface TxView {
   maxPriorityFeePerGas: bigint | null;
   gasPrice: bigint | null;
   baseFeePerGas: bigint | null;
+  /** The block's miner (coinbase); null while pending. */
+  feeRecipient: `0x${string}` | null;
 }
 
 export function toTxView(
   tx: Transaction,
   receipt: TransactionReceipt | null,
-  block: { timestamp: bigint; baseFeePerGas?: bigint | null } | null,
+  block: { timestamp: bigint; baseFeePerGas?: bigint | null; miner?: `0x${string}` | null } | null,
 ): TxView {
   return {
     state: receipt ? (receipt.status === 'success' ? 'success' : 'reverted') : 'pending',
@@ -51,5 +53,6 @@ export function toTxView(
     maxPriorityFeePerGas: ('maxPriorityFeePerGas' in tx ? tx.maxPriorityFeePerGas : null) ?? null,
     gasPrice: ('gasPrice' in tx ? tx.gasPrice : null) ?? null,
     baseFeePerGas: block?.baseFeePerGas ?? null,
+    feeRecipient: block?.miner ?? null,
   };
 }

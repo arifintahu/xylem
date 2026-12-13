@@ -36,13 +36,15 @@ describe('toTxView', () => {
       toTxView(
         { ...tx, type: 'eip1559', transactionIndex: 2, maxFeePerGas: 9n, maxPriorityFeePerGas: 1n } as unknown as Transaction,
         okReceipt,
-        { timestamp: 1n, baseFeePerGas: 5n },
+        { timestamp: 1n, baseFeePerGas: 5n, miner: C },
       ),
     ).toMatchObject({
       type: 'eip1559', transactionIndex: 2, maxFeePerGas: 9n, maxPriorityFeePerGas: 1n, gasPrice: null, baseFeePerGas: 5n,
+      feeRecipient: C,
     }));
   it('legacy tx has gasPrice; missing block gives null base fee and timestamp', () =>
     expect(toTxView({ ...tx, type: 'legacy', gasPrice: 4n } as unknown as Transaction, okReceipt, null)).toMatchObject({
       type: 'legacy', gasPrice: 4n, maxFeePerGas: null, baseFeePerGas: null, timestamp: null, transactionIndex: null,
+      feeRecipient: null,
     }));
 });
