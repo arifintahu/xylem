@@ -29,28 +29,11 @@ Xylem provides developers with a minimalist, clean, and unfiltered way to stream
 
 ## Configuration
 
-Xylem can be configured in two ways:
-1.  **Environment Variables**: For single-chain deployments or quick setups.
-2.  **`config/config.json`**: For multi-chain support and advanced configuration.
+Xylem reads `/config.json` at startup. If that file is absent, not JSON, or has no valid networks, it falls back to the build-time `VITE_CHAIN_*` variables.
 
-### 1. Environment Variables (Single Chain)
+### 1. `config.json` (runtime, multi-chain)
 
-Create a `.env` file in the root directory (copy from `.env.example`):
-
-| Variable | Description | Default (Sepolia) |
-|----------|-------------|-------------------|
-| `VITE_CHAIN_ID` | The Chain ID of the network | `11155111` |
-| `VITE_CHAIN_NAME` | The display name of the network | `Sepolia` |
-| `VITE_CHAIN_RPC_URL` | The HTTP JSON-RPC endpoint | `https://rpc.sepolia.org` |
-| `VITE_CHAIN_WS_URL` | The WebSocket (WSS) endpoint | `wss://rpc.sepolia.org` |
-| `VITE_CHAIN_SYMBOL` | The native currency symbol | `ETH` |
-| `VITE_CHAIN_BLOCK_EXPLORER_URL` | URL to an external block explorer (optional) | `https://sepolia.etherscan.io` |
-
-**Note**: Since Xylem is a client-side application, these variables are embedded into the build. You must provide them at build time.
-
-### 2. `config.json` (Multi-Chain)
-
-To support multiple networks, create a `config/config.json` file. You can use `config/config.json.template` as a starting point.
+Serve a `config.json` next to `index.html`. For local development copy `public/config.json.example` to `public/config.json` (gitignored).
 
 ```json
 {
@@ -60,68 +43,78 @@ To support multiple networks, create a `config/config.json` file. You can use `c
             "name": "Ethereum",
             "rpcUrl": "https://eth.merkle.io",
             "wsUrl": "wss://eth.merkle.io",
-            "currency": {
-                "name": "Ether",
-                "symbol": "ETH",
-                "decimals": 18
-            },
+            "currency": { "name": "Ether", "symbol": "ETH", "decimals": 18 },
             "blockExplorerBaseUrl": "https://etherscan.io"
-        },
-        {
-            "id": 8453,
-            "name": "Base",
-            "rpcUrl": "https://mainnet.base.org",
-            "wsUrl": "wss://base-rpc.publicnode.com",
-            "currency": {
-                "name": "Ether",
-                "symbol": "ETH",
-                "decimals": 18
-            },
-            "blockExplorerBaseUrl": "https://basescan.org"
         }
-    ]
+    ],
+    "artifacts": { "url": "/artifacts/" }
 }
 ```
 
-If `config.json` is present, it will be loaded alongside any environment variables. If both are present, the environment variables will be added as an additional network (if valid).
+`blockExplorerBaseUrl` and `artifacts` are optional.
+
+### 2. Build-time variables (single chain fallback)
+
+Copy `.env.example` to `.env`. These are embedded in the build.
+
+| Variable | Description | Example |
+|----------|-------------|---------|
+| `VITE_CHAIN_ID` | Chain ID | `11155111` |
+| `VITE_CHAIN_NAME` | Display name | `Sepolia` |
+| `VITE_CHAIN_RPC_URL` | HTTP JSON-RPC endpoint | `https://rpc.sepolia.org` |
+| `VITE_CHAIN_WS_URL` | WebSocket endpoint | `wss://rpc.sepolia.org` |
+| `VITE_CHAIN_CURRENCY_DECIMALS` | Native currency decimals | `18` |
+| `VITE_CHAIN_CURRENCY_NAME` | Native currency name | `Ether` |
+| `VITE_CHAIN_CURRENCY_SYMBOL` | Native currency symbol | `ETH` |
+| `VITE_CHAIN_BLOCK_EXPLORER_BASE_URL` | External block explorer (optional) | `https://sepolia.etherscan.io` |
 
 ## Deployment
 
 <details>
 <summary><strong>Docker</strong></summary>
 
-You can deploy using Docker with either environment variables or by mounting a `config.json` file.
+One image serves any chain. It is configured when the container starts, not at build time.
 
-**Option 1: Using Environment Variables (Single Chain)**
+**Option 1: `XYLEM_*` environment variables (single chain)**
 
 ```bash
-# Build the Docker image
-docker build \
-  --build-arg VITE_CHAIN_ID=1 \
-  --build-arg VITE_CHAIN_NAME="Ethereum Mainnet" \
-  --build-arg VITE_CHAIN_RPC_URL="https://eth.merkle.io" \
-  --build-arg VITE_CHAIN_WS_URL="wss://eth.merkle.io" \
-  --build-arg VITE_CHAIN_SYMBOL="ETH" \
-  -t xylem-explorer .
-
-# Run the container
-docker run -p 8080:80 xylem-explorer
+docker build -t xylem:dev .
+docker run --rm -p 8080:80 \
+  -e XYLEM_RPC_URL=http://localhost:8545 \
+  -e XYLEM_CHAIN_ID=31337 \
+  xylem:dev
 ```
 
-**Option 2: Using `config.json` (Multi-Chain)**
+| Variable | Required | Default |
+|----------|----------|---------|
+| `XYLEM_RPC_URL` | yes | |
+| `XYLEM_CHAIN_ID` | yes | |
+| `XYLEM_WS_URL` | no | `XYLEM_RPC_URL` with leading `http` replaced by `ws` |
+| `XYLEM_CHAIN_NAME` | no | `Local <chainId>` |
+| `XYLEM_CURRENCY_SYMBOL` | no | `ETH` |
+| `XYLEM_CURRENCY_NAME` | no | `Ether` |
+| `XYLEM_CURRENCY_DECIMALS` | no | `18` |
 
-1.  Create your `config/config.json` file.
-2.  Build the image (no build args needed for config.json support, but the file must be present at build time).
+The RPC URL is called from the browser, not from the container. Use `http://localhost:8545`, not the compose service name.
+
+If `XYLEM_RPC_URL` or `XYLEM_CHAIN_ID` is missing or invalid, the container logs a warning and writes no `config.json`.
+
+**Option 2: mount a `config.json` (multi-chain)**
 
 ```bash
-# Copy config.json to config/config.json before building
-cp config/config.json.template config/config.json
+docker run --rm -p 8080:80 \
+  -v "$PWD/config.json:/usr/share/nginx/html/config.json:ro" \
+  xylem:dev
+```
 
-# Build
-docker build -t xylem-explorer .
+A mounted file wins; `XYLEM_*` variables are ignored.
 
-# Run
-docker run -p 8080:80 xylem-explorer
+**Artifacts**
+
+Mount a directory at `/artifacts` and nginx serves it as a JSON listing at `/artifacts/`. When the directory exists and `XYLEM_*` generation is used, the generated config includes `"artifacts": { "url": "/artifacts/" }`.
+
+```bash
+docker run --rm -p 8080:80 -v "$PWD/out:/artifacts:ro" -e XYLEM_RPC_URL=... -e XYLEM_CHAIN_ID=... xylem:dev
 ```
 
 The application will be available at `http://localhost:8080`.
