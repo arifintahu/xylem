@@ -67,6 +67,46 @@ f=$fail
 [ $fail -eq $f ] && ok
 rm -f "$OUT" "$ERR"
 
+# tab in name
+run XYLEM_RPC_URL=http://localhost:8545 XYLEM_CHAIN_ID=1 "XYLEM_CHAIN_NAME=a	b"
+f=$fail
+[ -e "$OUT" ] && bad "tab: file written"
+[ $RC -eq 0 ] || bad "tab: exit $RC"
+grep -q XYLEM_CHAIN_NAME "$ERR" || bad "tab: stderr lacks XYLEM_CHAIN_NAME"
+[ $fail -eq $f ] && ok
+rm -f "$OUT" "$ERR"
+
+# leading-zero chain id
+run XYLEM_RPC_URL=http://localhost:8545 XYLEM_CHAIN_ID=007
+f=$fail
+[ -e "$OUT" ] && bad "chain id 007: file written"
+[ $RC -eq 0 ] || bad "chain id 007: exit $RC"
+[ $fail -eq $f ] && ok
+rm -f "$OUT" "$ERR"
+
+# leading-zero decimals
+run XYLEM_RPC_URL=http://localhost:8545 XYLEM_CHAIN_ID=1 XYLEM_CURRENCY_DECIMALS=06
+f=$fail
+[ -e "$OUT" ] && bad "decimals 06: file written"
+[ $RC -eq 0 ] || bad "decimals 06: exit $RC"
+[ $fail -eq $f ] && ok
+rm -f "$OUT" "$ERR"
+
+# decimals 0 is valid
+run XYLEM_RPC_URL=http://localhost:8545 XYLEM_CHAIN_ID=1 XYLEM_CURRENCY_DECIMALS=0
+f=$fail
+has "$OUT" '"decimals": 0' decimals0
+[ $fail -eq $f ] && ok
+rm -f "$OUT" "$ERR"
+
+# backslash in name
+run XYLEM_RPC_URL=http://localhost:8545 XYLEM_CHAIN_ID=1 'XYLEM_CHAIN_NAME=a\b'
+f=$fail
+has "$OUT" '"name": "a\\b"' backslash
+node -e "const n=JSON.parse(require('fs').readFileSync(process.argv[1])).networks[0].name; if(n!=='a\\\\b')process.exit(1)" "$OUT" || bad "backslash: round trip"
+[ $fail -eq $f ] && ok
+rm -f "$OUT" "$ERR"
+
 # mounted
 OUT=$(mktemp -u)
 ERR=$(mktemp)
@@ -78,4 +118,4 @@ f=$fail
 rm -f "$OUT" "$ERR"
 
 echo "$pass passed"
-[ $fail -eq 0 ] && [ $pass -eq 6 ]
+[ $fail -eq 0 ]

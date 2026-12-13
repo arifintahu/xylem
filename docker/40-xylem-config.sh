@@ -20,14 +20,30 @@ if [ -z "$XYLEM_CHAIN_ID" ]; then
   exit 0
 fi
 
+# Positive integer, no leading zero (a leading zero is invalid JSON).
 case "$XYLEM_CHAIN_ID" in
-  *[!0-9]*) warn "XYLEM_CHAIN_ID must be a number, got '$XYLEM_CHAIN_ID'; not writing config.json"; exit 0 ;;
+  0*|*[!0-9]*) warn "XYLEM_CHAIN_ID must be a positive integer without leading zeros, got '$XYLEM_CHAIN_ID'; not writing config.json"; exit 0 ;;
 esac
 
+# Integer; "0" allowed, other leading zeros are not.
 DECIMALS="${XYLEM_CURRENCY_DECIMALS:-18}"
 case "$DECIMALS" in
-  ''|*[!0-9]*) warn "XYLEM_CURRENCY_DECIMALS must be a number, got '$DECIMALS'; not writing config.json"; exit 0 ;;
+  0) ;;
+  ''|0*|*[!0-9]*) warn "XYLEM_CURRENCY_DECIMALS must be an integer without leading zeros, got '$DECIMALS'; not writing config.json"; exit 0 ;;
 esac
+
+# Control characters (tab, newline, ...) would make the JSON invalid.
+# The trailing x keeps $(...) from stripping a final newline.
+nocntrl() {
+  [ "$(printf '%sx' "$2" | tr -d '[:cntrl:]')" = "${2}x" ] && return 0
+  warn "$1 contains a control character; not writing config.json"
+  return 1
+}
+nocntrl XYLEM_RPC_URL "$XYLEM_RPC_URL" || exit 0
+nocntrl XYLEM_WS_URL "$XYLEM_WS_URL" || exit 0
+nocntrl XYLEM_CHAIN_NAME "$XYLEM_CHAIN_NAME" || exit 0
+nocntrl XYLEM_CURRENCY_NAME "$XYLEM_CURRENCY_NAME" || exit 0
+nocntrl XYLEM_CURRENCY_SYMBOL "$XYLEM_CURRENCY_SYMBOL" || exit 0
 
 if [ -n "$XYLEM_WS_URL" ]; then
   WS_URL="$XYLEM_WS_URL"
@@ -53,7 +69,7 @@ if [ -d /artifacts ]; then
   "artifacts": { "url": "/artifacts/" }'
 fi
 
-cat > "$TARGET" <<JSON
+if ! cat > "$TARGET" <<JSON
 {
   "networks": [
     {
@@ -66,4 +82,8 @@ cat > "$TARGET" <<JSON
   ]$ARTIFACTS
 }
 JSON
+then
+  warn "could not write $TARGET"
+  exit 0
+fi
 echo "xylem: wrote $TARGET"
