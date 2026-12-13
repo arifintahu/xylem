@@ -25,22 +25,22 @@ const ValueView = ({ value, depth }: { value: DecodedValue; depth: number }) => 
     case 'string':
       return <span className="font-mono break-all">{JSON.stringify(value.value)}</span>;
     case 'bytes':
-      return <span className="font-mono block truncate select-all max-w-full">{value.value}</span>;
+      return <span title={value.value} className="font-mono break-all select-all">{value.value}</span>;
     case 'array': {
       const body = (
         <ol className="ml-4 border-l border-gray-200 dark:border-gray-700 pl-3 space-y-1">
           {value.items.map((item, i) => (
             <li key={i} className="flex gap-2">
-              <span className="text-gray-400">{i}</span>
+              <span className="text-gray-500 dark:text-gray-400">{i}</span>
               <ValueView value={item} depth={depth + 1} />
             </li>
           ))}
         </ol>
       );
-      return depth >= 1 ? <Collapsible summary={`${value.type} (${value.items.length})`}>{body}</Collapsible> : body;
+      return depth >= 2 ? <Collapsible summary={`${value.type} (${value.items.length})`}>{body}</Collapsible> : body;
     }
     case 'tuple':
-      return depth >= 1 ? (
+      return depth >= 2 ? (
         <Collapsible summary={value.type}>
           <ArgList args={value.fields} depth={depth + 1} />
         </Collapsible>

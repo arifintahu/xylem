@@ -9,8 +9,8 @@ export const RelativeTime = ({ timestamp }: { timestamp: bigint }) => {
   }, []);
   const absolute = new Date(Number(timestamp) * 1000).toLocaleString();
   return (
-    <span>
+    <time dateTime={new Date(Number(timestamp) * 1000).toISOString()}>
       {relativeTime(timestamp, now)} <span className="text-gray-500 dark:text-gray-400">({absolute})</span>
-    </span>
+    </time>
   );
 };
