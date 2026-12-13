@@ -218,6 +218,14 @@ describe('crawlArtifacts', () => {
     expect(r.labels).toHaveLength(2)
   })
 
+  it('keys the session cache with a version prefix', async () => {
+    const m = new Map<string, string>()
+    await crawlArtifacts('/artifacts/', 31337, fake(base), mapCache(m))
+    const keys = [...m.keys()]
+    expect(keys.length).toBeGreaterThan(0)
+    expect(keys.every((k) => k.startsWith('xylem:artifact:v1:'))).toBe(true)
+  })
+
   it('refetches a file whose mtime changed', async () => {
     const cache = mapCache()
     await crawlArtifacts('/artifacts/', 31337, fake(base), cache)

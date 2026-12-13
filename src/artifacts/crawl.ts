@@ -92,7 +92,7 @@ export async function crawlArtifacts(
 
   async function readFile(segs: string[], entry: Entry, isBroadcast: boolean) {
     const path = segs.join('/')
-    const key = entry.mtime ? `xylem:artifact:${path}:${entry.mtime}` : null
+    const key = entry.mtime ? `xylem:artifact:v1:${path}:${entry.mtime}` : null
     let cached: string | null = null
     if (cache && key) {
       try {
