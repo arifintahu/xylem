@@ -161,6 +161,53 @@ describe('crawlArtifacts', () => {
     expect(peak).toBeGreaterThan(1)
   })
 
+  it('does not treat a nested broadcast directory as Foundry broadcast output', async () => {
+    const tree = {
+      ...base,
+      '/artifacts/out/': [dir('Vault.sol'), dir('Oracle.sol'), dir('src')],
+      '/artifacts/out/src/': [dir('broadcast')],
+      '/artifacts/out/src/broadcast/': [dir('Relay.sol'), dir('other')],
+      '/artifacts/out/src/broadcast/Relay.sol/': [file('Relay.json')],
+      '/artifacts/out/src/broadcast/Relay.sol/Relay.json': { ...(vault as object), contractName: 'Relay' },
+      '/artifacts/out/src/broadcast/other/': [file('Other.json')],
+      '/artifacts/out/src/broadcast/other/Other.json': { ...(oracle as object), contractName: 'Other' },
+    }
+    const r = await crawlArtifacts('/artifacts/', 31337, fake(tree))
+    expect(r.contracts.map((c) => c.sourcePath)).toEqual(
+      expect.arrayContaining([
+        'out/src/broadcast/Relay.sol/Relay.json',
+        'out/src/broadcast/other/Other.json',
+      ]),
+    )
+  })
+
+  it('bounds pending fetches, bodies included, across a nested tree', async () => {
+    const dirs = Array.from({ length: 6 }, (_, i) => dir(`d${i}`))
+    const files = Array.from({ length: 30 }, (_, i) => file(`f${i}.json`))
+    let pending = 0
+    let peak = 0
+    const f = (async (input: string | URL | Request) => {
+      const url = String(input)
+      pending++
+      peak = Math.max(peak, pending)
+      const body = url === '/artifacts/' ? dirs : url.endsWith('/') ? files : vault
+      await new Promise((r) => setTimeout(r, 1))
+      return {
+        ok: true,
+        status: 200,
+        json: async () => {
+          await new Promise((r) => setTimeout(r, 1 + Math.random() * 3))
+          pending--
+          return body
+        },
+      } as unknown as Response
+    }) as typeof fetch
+    const r = await crawlArtifacts('/artifacts/', 1, f)
+    expect(r.filesRead).toBe(180)
+    expect(peak).toBeLessThanOrEqual(8)
+    expect(peak).toBeGreaterThan(4)
+  })
+
   it('does not refetch a cached file with the same mtime', async () => {
     const cache = mapCache()
     await crawlArtifacts('/artifacts/', 31337, fake(base), cache)

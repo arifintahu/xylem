@@ -52,19 +52,29 @@ export async function crawlArtifacts(
   const base = baseUrl.replace(/\/+$/, '')
   const urlOf = (segs: string[]) => [base, ...segs.map(encodeURIComponent)].join('/')
 
-  // Bounds in-flight requests.
+  // Bounds in-flight requests (headers and body). A finishing task hands its slot
+  // straight to the next waiter, so `active` never exceeds MAX_CONCURRENT.
   let active = 0
   const waiting: Array<() => void> = []
   async function limited<T>(task: () => Promise<T>): Promise<T> {
-    if (active >= MAX_CONCURRENT) await new Promise<void>((r) => waiting.push(r))
-    active++
+    if (active < MAX_CONCURRENT) active++
+    else await new Promise<void>((r) => waiting.push(r))
     try {
       return await task()
     } finally {
-      active--
-      waiting.shift()?.()
+      const next = waiting.shift()
+      if (next) next()
+      else active--
     }
   }
+
+  /** Fetches a URL and reads its JSON body inside one slot. */
+  const fetchJson = (url: string): Promise<unknown> =>
+    limited(async () => {
+      const res = await fetchFn(url)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return (await res.json()) as unknown
+    })
 
   const contracts: ContractArtifact[] = []
   const labels: BroadcastLabel[] = []
@@ -74,9 +84,7 @@ export async function crawlArtifacts(
 
   async function listDir(segs: string[]): Promise<Entry[] | null> {
     try {
-      const res = await limited(() => fetchFn(urlOf(segs) + '/'))
-      if (!res.ok) return null
-      return toEntries(await res.json())
+      return toEntries(await fetchJson(urlOf(segs) + '/'))
     } catch {
       return null
     }
@@ -105,9 +113,7 @@ export async function crawlArtifacts(
     }
     if (cached === null) {
       try {
-        const res = await limited(() => fetchFn(urlOf(segs)))
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const json: unknown = await res.json()
+        const json = await fetchJson(urlOf(segs))
         value = isBroadcast ? parseBroadcast(json) : parseArtifact(path, json)
         serialised = JSON.stringify(value)
       } catch {
@@ -134,9 +140,8 @@ export async function crawlArtifacts(
   }
 
   async function walk(segs: string[], entries: Entry[]): Promise<void> {
-    const bIdx = segs.indexOf('broadcast')
-    // Levels below the broadcast directory: 0 = broadcast/, 1 = <script>/, 2 = <chainId>/
-    const below = bIdx >= 0 ? segs.length - bIdx - 1 : -1
+    // Foundry's broadcast/ sits at the root. Levels below it: 0 = broadcast/, 1 = <script>/, 2 = <chainId>/
+    const below = segs[0] === 'broadcast' ? segs.length - 1 : -1
     const tasks: Array<Promise<void>> = []
 
     for (const e of entries) {
