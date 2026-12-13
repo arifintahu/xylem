@@ -4,10 +4,18 @@ async function fetchRuntimeConfig(fetchFn: typeof fetch) {
   try {
     const res = await fetchFn('/config.json', { cache: 'no-store' });
     if (!res.ok) return null;
-    const parsed = parseConfig(JSON.parse(await res.text()));
-    return parsed.networks.length > 0 ? parsed : null;
+    const isJson = (res.headers.get('content-type') ?? '').includes('application/json');
+    try {
+      const parsed = parseConfig(JSON.parse(await res.text()));
+      if (parsed.networks.length > 0) return parsed;
+      if (isJson) console.warn('Xylem: /config.json has no valid networks; ignoring it.');
+    } catch (e) {
+      // A non-JSON body is the SPA index.html fallback and stays silent.
+      if (isJson) console.warn('Xylem: /config.json is not valid JSON; ignoring it.', e);
+    }
+    return null;
   } catch {
-    return null; // network error or non-JSON body (e.g. SPA index.html fallback)
+    return null; // network error
   }
 }
 
