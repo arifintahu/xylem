@@ -34,3 +34,6 @@ test/fixtures/hardhat-sample/node_modules/
 test/fixtures/hardhat-sample/cache/
 test/fixtures/hardhat-sample/artifacts/
 test/fixtures/hardhat-sample/contracts/
+
+# Local design notes and plans
+docs/superpowers/
