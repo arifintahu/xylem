@@ -26,31 +26,111 @@ Xylem provides developers with a minimalist, clean, and unfiltered way to stream
 -   **Multi-Network Support**: Easily switch between supported networks.
 -   **Global Search**: Quickly find blocks, transactions, or addresses.
 -   **Gas Tracker**: Monitor current gas prices.
+-   **Local-chain ready**: Drop-in Docker image configured by env vars, with contract names from mounted Foundry/Hardhat build output.
 
-## Configuration
+## Use with a local chain
 
-Xylem can be configured in two ways:
-1.  **Environment Variables**: For single-chain deployments or quick setups.
-2.  **`config/config.json`**: For multi-chain support and advanced configuration.
+Run Xylem next to Anvil or a Hardhat node. The image takes its network from environment variables, so there is nothing to build.
 
-### 1. Environment Variables (Single Chain)
+```yaml
+# examples/docker-compose.yml
+services:
+  anvil:
+    image: ghcr.io/foundry-rs/foundry:latest
+    entrypoint: ["anvil"]
+    command: ["--host", "0.0.0.0", "--port", "8545"]
+    ports: ["8545:8545"]
+    healthcheck:
+      test: ["CMD", "cast", "block-number", "--rpc-url", "http://localhost:8545"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
 
-Create a `.env` file in the root directory (copy from `.env.example`):
+  xylem:
+    image: ghcr.io/arifintahu/xylem:2
+    ports: ["4000:80"]
+    environment:
+      XYLEM_RPC_URL: http://localhost:8545
+      XYLEM_CHAIN_ID: "31337"
+    # volumes:
+    #   - ./out:/artifacts/out:ro
+    #   - ./broadcast:/artifacts/broadcast:ro
+    #   - ./artifacts:/artifacts/hardhat:ro
+    depends_on:
+      anvil: { condition: service_healthy }
+```
 
-| Variable | Description | Default (Sepolia) |
-|----------|-------------|-------------------|
-| `VITE_CHAIN_ID` | The Chain ID of the network | `11155111` |
-| `VITE_CHAIN_NAME` | The display name of the network | `Sepolia` |
-| `VITE_CHAIN_RPC_URL` | The HTTP JSON-RPC endpoint | `https://rpc.sepolia.org` |
-| `VITE_CHAIN_WS_URL` | The WebSocket (WSS) endpoint | `wss://rpc.sepolia.org` |
-| `VITE_CHAIN_SYMBOL` | The native currency symbol | `ETH` |
-| `VITE_CHAIN_BLOCK_EXPLORER_URL` | URL to an external block explorer (optional) | `https://sepolia.etherscan.io` |
+Open `http://localhost:4000`. A single container works too:
 
-**Note**: Since Xylem is a client-side application, these variables are embedded into the build. You must provide them at build time.
+```bash
+docker run --rm -p 4000:80 \
+  -e XYLEM_RPC_URL=http://localhost:8545 \
+  -e XYLEM_CHAIN_ID=31337 \
+  ghcr.io/arifintahu/xylem:2
+```
 
-### 2. `config.json` (Multi-Chain)
+**The RPC URL must be reachable from your browser.** Xylem calls the node from the page, not from the container. Use `http://localhost:8545`, not the compose service name (`http://anvil:8545` fails in the browser).
 
-To support multiple networks, create a `config/config.json` file. You can use `config/config.json.template` as a starting point.
+| Variable | Required | Default |
+|----------|----------|---------|
+| `XYLEM_RPC_URL` | yes | |
+| `XYLEM_CHAIN_ID` | yes | |
+| `XYLEM_WS_URL` | no | `XYLEM_RPC_URL` with leading `http` replaced by `ws` |
+| `XYLEM_CHAIN_NAME` | no | `Local <chainId>` |
+| `XYLEM_CURRENCY_SYMBOL` | no | `ETH` |
+| `XYLEM_CURRENCY_NAME` | no | `Ether` |
+| `XYLEM_CURRENCY_DECIMALS` | no | `18` |
+
+If `XYLEM_RPC_URL` or `XYLEM_CHAIN_ID` is missing or invalid, the container logs a warning and writes no `config.json`. The container regenerates its own `config.json` on every start, so changing a variable and restarting (or recreating) the container updates the network. If the variables become missing or invalid, the generated file is removed and Xylem shows "No network configured".
+
+### Contract names from build output
+
+Mount your build output read-only and Xylem shows contract names in place of addresses, across the UI. The footer shows how many contracts were loaded, and an address page explains how its name was matched. Search also finds deployed contracts by name (from Foundry broadcast files).
+
+| Mount point | Source |
+|-------------|--------|
+| `/artifacts/out` | Foundry `out/` |
+| `/artifacts/broadcast` | Foundry `broadcast/` (deployed addresses) |
+| `/artifacts/hardhat` | Hardhat `artifacts/` |
+
+Mount any or all. With nothing mounted every page still works and shows raw hex. Artifacts are read by the browser from `/artifacts/`, which nginx serves as a JSON listing.
+
+### Point your app at it
+
+In wagmi/viem, set the chain's block explorer to Xylem:
+
+```ts
+import { defineChain } from 'viem'
+
+export const local = defineChain({
+  id: 31337,
+  name: 'Anvil',
+  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+  rpcUrls: { default: { http: ['http://localhost:8545'] } },
+  blockExplorers: { default: { name: 'Xylem', url: 'http://localhost:4000' } },
+})
+```
+
+Deep links:
+
+| Page | URL |
+|------|-----|
+| Transaction | `http://localhost:4000/tx/<hash>` |
+| Address | `http://localhost:4000/address/<address>` |
+| Block | `http://localhost:4000/block/<number>` |
+| A specific network (multi-chain config) | append `?chain=<chainId>`, e.g. `http://localhost:4000/tx/<hash>?chain=31337` |
+
+Restarting the node resets the chain. Xylem notices, clears its lists and shows a notice. The header shows `Live (WS)`, `Live (polling)` or `Disconnected`.
+
+### Mount a `config.json` (multi-chain)
+
+```bash
+docker run --rm -p 4000:80 \
+  -v "$PWD/config.json:/usr/share/nginx/html/config.json:ro" \
+  ghcr.io/arifintahu/xylem:2
+```
+
+A mounted file wins and `XYLEM_*` variables are ignored. The generated config adds `"artifacts": { "url": "/artifacts/" }` when `/artifacts` exists; include it yourself in a mounted file.
 
 ```json
 {
@@ -60,78 +140,58 @@ To support multiple networks, create a `config/config.json` file. You can use `c
             "name": "Ethereum",
             "rpcUrl": "https://eth.merkle.io",
             "wsUrl": "wss://eth.merkle.io",
-            "currency": {
-                "name": "Ether",
-                "symbol": "ETH",
-                "decimals": 18
-            },
+            "currency": { "name": "Ether", "symbol": "ETH", "decimals": 18 },
             "blockExplorerBaseUrl": "https://etherscan.io"
-        },
-        {
-            "id": 8453,
-            "name": "Base",
-            "rpcUrl": "https://mainnet.base.org",
-            "wsUrl": "wss://base-rpc.publicnode.com",
-            "currency": {
-                "name": "Ether",
-                "symbol": "ETH",
-                "decimals": 18
-            },
-            "blockExplorerBaseUrl": "https://basescan.org"
         }
-    ]
+    ],
+    "artifacts": { "url": "/artifacts/" }
 }
 ```
 
-If `config.json` is present, it will be loaded alongside any environment variables. If both are present, the environment variables will be added as an additional network (if valid).
+`blockExplorerBaseUrl` and `artifacts` are optional. See `public/config.json.example`.
 
-## Deployment
+## Static deployment
+
+Xylem is a static site. Build it and serve `dist/` from any host. Requires Node 22.12 or newer.
+
+The app reads `/config.json` at startup. If that file is absent, not JSON, or has no valid networks, it falls back to the build-time `VITE_CHAIN_*` variables. If neither exists it shows "No network configured".
+
+For a runtime config, put the file at `public/config.json` before building (it is gitignored), or place it next to `index.html` on the server.
+
+### Build-time variables (single chain fallback)
+
+Copy `.env.example` to `.env`. These are embedded in the build.
+
+| Variable | Description | Example |
+|----------|-------------|---------|
+| `VITE_CHAIN_ID` | Chain ID | `11155111` |
+| `VITE_CHAIN_NAME` | Display name | `Sepolia` |
+| `VITE_CHAIN_RPC_URL` | HTTP JSON-RPC endpoint | `https://rpc.sepolia.org` |
+| `VITE_CHAIN_WS_URL` | WebSocket endpoint | `wss://rpc.sepolia.org` |
+| `VITE_CHAIN_CURRENCY_DECIMALS` | Native currency decimals | `18` |
+| `VITE_CHAIN_CURRENCY_NAME` | Native currency name | `Ether` |
+| `VITE_CHAIN_CURRENCY_SYMBOL` | Native currency symbol | `ETH` |
+| `VITE_CHAIN_BLOCK_EXPLORER_BASE_URL` | External block explorer (optional) | `https://sepolia.etherscan.io` |
 
 <details>
-<summary><strong>Docker</strong></summary>
-
-You can deploy using Docker with either environment variables or by mounting a `config.json` file.
-
-**Option 1: Using Environment Variables (Single Chain)**
+<summary><strong>Build the Docker image yourself</strong></summary>
 
 ```bash
-# Build the Docker image
-docker build \
-  --build-arg VITE_CHAIN_ID=1 \
-  --build-arg VITE_CHAIN_NAME="Ethereum Mainnet" \
-  --build-arg VITE_CHAIN_RPC_URL="https://eth.merkle.io" \
-  --build-arg VITE_CHAIN_WS_URL="wss://eth.merkle.io" \
-  --build-arg VITE_CHAIN_SYMBOL="ETH" \
-  -t xylem-explorer .
-
-# Run the container
-docker run -p 8080:80 xylem-explorer
+docker build -t xylem:dev .
+docker run --rm -p 4000:80 \
+  -e XYLEM_RPC_URL=http://localhost:8545 \
+  -e XYLEM_CHAIN_ID=31337 \
+  xylem:dev
 ```
 
-**Option 2: Using `config.json` (Multi-Chain)**
-
-1.  Create your `config/config.json` file.
-2.  Build the image (no build args needed for config.json support, but the file must be present at build time).
-
-```bash
-# Copy config.json to config/config.json before building
-cp config/config.json.template config/config.json
-
-# Build
-docker build -t xylem-explorer .
-
-# Run
-docker run -p 8080:80 xylem-explorer
-```
-
-The application will be available at `http://localhost:8080`.
+`public/config.json` is excluded from the build context so a local file never ends up in the image.
 
 </details>
 
 <details>
 <summary><strong>Vercel</strong></summary>
 
-Xylem is optimized for Vercel deployment. **Vercel deployments primarily support Environment Variables configuration.**
+Vercel deployments configure the network with build-time environment variables.
 
 1.  **Install Vercel CLI**:
     ```bash
@@ -151,34 +211,15 @@ Alternatively, push to GitHub and connect your repository to Vercel for automati
 <details>
 <summary><strong>Nginx</strong></summary>
 
-To deploy manually with Nginx, you can use either method.
-
-**Option 1: Build with Environment Variables**
-
-```bash
-# Export variables
-export VITE_CHAIN_ID=1
-export VITE_CHAIN_NAME="Ethereum"
-# ... other variables
-
-# Build
-npm run build
-```
-
-**Option 2: Build with `config.json`**
-
-1.  Ensure `config/config.json` exists and contains your network configuration.
-2.  Build the project:
+1.  **Build** with `VITE_CHAIN_*` variables exported, or with `public/config.json` in place:
     ```bash
     npm run build
     ```
 
-**Then serve with Nginx:**
-
-1.  **Configure Nginx**:
+2.  **Configure Nginx**:
     Use the provided `nginx.conf` as a template. Copy it to `/etc/nginx/sites-available/xylem` and symlink to `sites-enabled`.
 
-2.  **Copy files**:
+3.  **Copy files**:
     Copy the contents of the `dist` folder to your Nginx root (e.g., `/var/www/xylem`).
 
 </details>
@@ -189,17 +230,17 @@ npm run build
 Caddy is a modern web server that is easy to configure and use. A `Caddyfile` is provided for quick deployment.
 
 1.  **Build the project**:
-    Configure your environment variables or `config.json` as described above, then run the build command:
+    Set `VITE_CHAIN_*` variables or place `public/config.json`, then run:
     ```bash
     npm run build
     ```
-    This command generates a `dist` folder in the project root containing the production build.
+    This generates a `dist` folder in the project root.
 
 2.  **Serve with Caddy**:
     Ensure you have [Caddy installed](https://caddyserver.com/docs/install).
-    
+
     Make sure the `Caddyfile` and the `dist` folder are in the same directory.
-    
+
     Run the following command in that directory:
     ```bash
     caddy run
@@ -207,6 +248,15 @@ Caddy is a modern web server that is easy to configure and use. A `Caddyfile` is
     The application will be available at `http://localhost`.
 
 </details>
+
+## Upgrading from 1.x
+
+Two breaking changes in 2.0.0:
+
+1. **`config/config.json` is no longer read.** It was compiled in at build time. Move it to `public/config.json` (same schema), or mount it at `/usr/share/nginx/html/config.json` in the Docker image.
+2. **A runtime config replaces the `VITE_*` network.** In 1.x the `VITE_CHAIN_*` network was merged with the networks from `config/config.json`. Now, if `/config.json` has at least one valid network, the `VITE_CHAIN_*` network is ignored. Add it to `config.json` if you still want it listed. With no `config.json`, `VITE_CHAIN_*` works as before.
+
+Development also needs Node 22.12 or newer.
 
 ## License
 

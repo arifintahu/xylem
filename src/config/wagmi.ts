@@ -1,15 +1,13 @@
 import { http, createConfig } from 'wagmi'
 import { injected } from 'wagmi/connectors'
 import { defineChain } from 'viem'
-import { getNetworks } from './network'
 import type { Chain } from 'viem'
+import type { Config } from 'wagmi'
+import type { Network } from './network'
 
-export const getWagmiChains = (): readonly [Chain, ...Chain[]] => {
-  const networks = getNetworks()
-  const wagmiChains: Chain[] = []
-  
-  for (const network of networks) {
-    const wagmiChain = defineChain({
+export function createWagmiConfig(networks: Network[]): Config {
+  const chains = networks.map((network) =>
+    defineChain({
       id: network.chainId,
       name: network.name,
       nativeCurrency: network.currency,
@@ -20,18 +18,14 @@ export const getWagmiChains = (): readonly [Chain, ...Chain[]] => {
         default: { name: 'Explorer', url: network.blockExplorerBaseUrl || '' },
       },
     })
-    wagmiChains.push(wagmiChain)
-  }
-  return wagmiChains as unknown as readonly [Chain, ...Chain[]]
-}
+  ) as unknown as readonly [Chain, ...Chain[]]
 
-export const config = createConfig({
-  chains: getWagmiChains(),
-  connectors: [
-    injected(),
-  ],
-  transports: getWagmiChains().reduce((transports, chain) => ({
-    ...transports,
-    [chain.id]: http(),
-  }), {}),
-})
+  return createConfig({
+    chains,
+    connectors: [injected()],
+    transports: chains.reduce((transports, chain) => ({
+      ...transports,
+      [chain.id]: http(),
+    }), {}),
+  })
+}

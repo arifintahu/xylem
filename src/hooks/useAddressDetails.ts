@@ -1,18 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
-import { createPublicClient, http } from 'viem';
+import { getHttpClient } from '../lib/client';
 import { useNetworkStore } from '../store/networkStore';
+import { useBlockStore } from '../store/blockStore';
 
 export const useAddressDetails = (address: string | undefined) => {
   const { getActiveNetwork } = useNetworkStore();
   const activeNetwork = getActiveNetwork();
+  const epoch = useBlockStore((s) => s.epoch);
 
   return useQuery({
-    queryKey: ['address', activeNetwork.id, address],
+    queryKey: ['address', activeNetwork.id, epoch, address],
     queryFn: async () => {
       if (!address) throw new Error('Address required');
-      const client = createPublicClient({ 
-          transport: http(activeNetwork.rpcUrl) 
-      });
+      const client = getHttpClient(activeNetwork);
       
       const balance = await client.getBalance({ address: address as `0x${string}` });
       const code = await client.getBytecode({ address: address as `0x${string}` });

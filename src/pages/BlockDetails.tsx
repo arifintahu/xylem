@@ -1,26 +1,28 @@
 import { useParams, Link } from 'react-router-dom';
 import { useBlockDetails } from '../hooks/useBlockDetails';
 import { formatEther, formatGwei } from 'viem';
-import { ArrowLeft, Box, Clock, Hash, Layers, Database, User, Activity } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Box, Clock, Hash, Layers, Database, User, Activity } from 'lucide-react';
 import { useNetworkStore } from '../store/networkStore';
 import { CopyToClipboard } from '../components/CopyToClipboard';
+import { ErrorPanel } from '../components/ErrorPanel';
+import { BackButton } from '../components/BackButton';
+import { AddressLabel } from '../components/AddressLabel';
 
 export const BlockDetails = () => {
   const { blockNumber } = useParams();
-  const { data: block, isLoading, error } = useBlockDetails(blockNumber);
+  const { data: block, isLoading, error, refetch } = useBlockDetails(blockNumber);
   const { getActiveNetwork } = useNetworkStore();
   const activeNetwork = getActiveNetwork();
 
   if (isLoading) return <div className="p-8 flex justify-center"><div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full"></div></div>;
-  if (error) return <div className="p-8 text-red-500">Error loading block details</div>;
+  if (error) return <ErrorPanel title="Could not load block" error={error} onRetry={() => void refetch()} />;
   if (!block) return <div className="p-8 text-gray-500">Block not found</div>;
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex items-center space-x-4 mb-6">
-        <Link to="/" className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors">
-          <ArrowLeft className="w-5 h-5 text-gray-500 dark:text-gray-400" />
-        </Link>
+        <BackButton />
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
           <Box className="w-6 h-6 text-primary" />
           Block #{block.number?.toString()}
@@ -32,7 +34,7 @@ export const BlockDetails = () => {
           <DetailItem icon={<Hash />} label="Block Hash" value={block.hash} copyValue={block.hash} />
           <DetailItem icon={<Clock />} label="Timestamp" value={new Date(Number(block.timestamp) * 1000).toLocaleString()} />
           <DetailItem icon={<Layers />} label="Parent Hash" value={block.parentHash} copyValue={block.parentHash} />
-          <DetailItem icon={<User />} label="Miner / Fee Recipient" value={block.miner} link={`/address/${block.miner}`} copyValue={block.miner} />
+          <DetailItem icon={<User />} label="Miner / Fee Recipient" value={<AddressLabel address={block.miner} />} />
           
           <DetailItem 
             icon={<Activity />} 
@@ -76,17 +78,17 @@ export const BlockDetails = () => {
                </tr>
              </thead>
              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-               {block.transactions.slice(0, 50).map((tx: any) => (
+               {block.transactions.slice(0, 50).map((tx) => (
                  <tr key={tx.hash} className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
                    <td className="px-6 py-4 font-mono text-primary">
                      <Link to={`/tx/${tx.hash}`}>{tx.hash.slice(0, 14)}...</Link>
                    </td>
                    <td className="px-6 py-4 font-mono text-gray-600 dark:text-gray-300">
-                     <Link to={`/address/${tx.from}`} className="hover:text-primary transition-colors">{tx.from.slice(0, 8)}...</Link>
+                     <AddressLabel address={tx.from} copy={false} truncate={8} />
                    </td>
                    <td className="px-6 py-4 font-mono text-gray-600 dark:text-gray-300">
                      {tx.to ? (
-                        <Link to={`/address/${tx.to}`} className="hover:text-primary transition-colors">{tx.to.slice(0, 8)}...</Link>
+                        <AddressLabel address={tx.to} copy={false} truncate={8} />
                      ) : (
                         <span className="text-gray-400 dark:text-gray-500">Contract Creation</span>
                      )}
@@ -111,7 +113,15 @@ export const BlockDetails = () => {
   );
 };
 
-const DetailItem = ({ icon, label, value, link, copyValue }: any) => (
+interface DetailItemProps {
+  icon?: ReactNode;
+  label: string;
+  value: ReactNode;
+  link?: string;
+  copyValue?: string;
+}
+
+const DetailItem = ({ icon, label, value, link, copyValue }: DetailItemProps) => (
   <div className="flex flex-col space-y-1">
     <div className="flex items-center space-x-2 text-gray-500 dark:text-gray-400 text-xs font-medium uppercase tracking-wider h-5 transition-colors">
       {icon && <div className="flex items-center justify-center w-4 h-4">{icon}</div>}

@@ -1,5 +1,5 @@
 # Stage 1: Build the application
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
@@ -7,22 +7,6 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
-
-# Add build arguments for environment variables
-ARG VITE_CHAIN_ID
-ARG VITE_CHAIN_NAME
-ARG VITE_CHAIN_RPC_URL
-ARG VITE_CHAIN_WS_URL
-ARG VITE_CHAIN_SYMBOL
-ARG VITE_CHAIN_BLOCK_EXPLORER_URL
-
-# Set environment variables from build arguments
-ENV VITE_CHAIN_ID=$VITE_CHAIN_ID
-ENV VITE_CHAIN_NAME=$VITE_CHAIN_NAME
-ENV VITE_CHAIN_RPC_URL=$VITE_CHAIN_RPC_URL
-ENV VITE_CHAIN_WS_URL=$VITE_CHAIN_WS_URL
-ENV VITE_CHAIN_SYMBOL=$VITE_CHAIN_SYMBOL
-ENV VITE_CHAIN_BLOCK_EXPLORER_URL=$VITE_CHAIN_BLOCK_EXPLORER_URL
 
 RUN npm run build
 
@@ -37,6 +21,11 @@ RUN rm -rf /usr/share/nginx/html/*
 
 # Copy built assets from builder stage
 COPY --from=builder /app/dist /usr/share/nginx/html
+
+# Writes /usr/share/nginx/html/config.json from XYLEM_* env at start.
+# /artifacts is deliberately not created: its absence means nothing is mounted.
+COPY docker/40-xylem-config.sh /docker-entrypoint.d/40-xylem-config.sh
+RUN chmod +x /docker-entrypoint.d/40-xylem-config.sh
 
 EXPOSE 80
 

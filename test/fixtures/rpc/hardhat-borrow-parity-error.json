@@ -1,0 +1,7 @@
+{
+  "code": -32004,
+  "message": "Method trace_transaction is not supported",
+  "data": {
+    "message": "Method trace_transaction is not supported"
+  }
+}
