@@ -94,4 +94,17 @@ describe('withCapability', () => {
     clearCapabilities();
     expect(getCapability(url, 'blockReceipts')).toBeUndefined();
   });
+  it('drops a write from a request that started before clearCapabilities', async () => {
+    let resolveOk!: (v: string) => void;
+    const pendingOk = withCapability(url, 'callTracer', () => new Promise<string>((r) => (resolveOk = r)));
+    let rejectUnsupported!: (e: unknown) => void;
+    const pendingNo = withCapability(url, 'traceBlock', () => new Promise<string>((_, r) => (rejectUnsupported = r)));
+    clearCapabilities();
+    resolveOk('ok');
+    rejectUnsupported(unsupported());
+    expect(await pendingOk).toBe('ok');
+    expect(await pendingNo).toBeNull();
+    expect(getCapability(url, 'callTracer')).toBeUndefined();
+    expect(getCapability(url, 'traceBlock')).toBeUndefined();
+  });
 });

@@ -22,6 +22,8 @@ export function classifyRpcError(e: unknown): RpcErrorKind {
 }
 
 const cache = new Map<string, boolean>();
+/** Bumped by clearCapabilities; a request started in an older generation must not write its result. */
+let generation = 0;
 const keyOf = (rpcUrl: string, c: Capability) => `${rpcUrl}|${c}`;
 
 export function getCapability(rpcUrl: string, c: Capability): boolean | undefined {
@@ -30,11 +32,13 @@ export function getCapability(rpcUrl: string, c: Capability): boolean | undefine
 
 export function clearCapabilities(): void {
   cache.clear();
+  generation++;
 }
 
 /** Wrap only method-level calls: a data error (e.g. unknown hash) must not be cached as "unsupported".
  *  Runs `primary`; on an 'unsupported' error caches false and runs `fallback` (or returns null when none).
- *  Success caches true. A cached false skips `primary`. Transient errors propagate and cache nothing. */
+ *  Success caches true. A cached false skips `primary`. Transient errors propagate and cache nothing.
+ *  Results of a request that started before the last clearCapabilities() are not cached. */
 export async function withCapability<T>(
   rpcUrl: string,
   c: Capability,
@@ -42,14 +46,18 @@ export async function withCapability<T>(
   fallback?: () => Promise<T>,
 ): Promise<T | null> {
   const key = keyOf(rpcUrl, c);
+  const started = generation;
+  const record = (v: boolean) => {
+    if (generation === started) cache.set(key, v);
+  };
   if (cache.get(key) !== false) {
     try {
       const result = await primary();
-      cache.set(key, true);
+      record(true);
       return result;
     } catch (e) {
       if (classifyRpcError(e) !== 'unsupported') throw e;
-      cache.set(key, false);
+      record(false);
     }
   }
   return fallback ? fallback() : null;
