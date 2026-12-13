@@ -11,6 +11,7 @@ import { nextStatus } from '../lib/streamStatus';
 import type { StreamEvent } from '../lib/streamStatus';
 import { queryClient } from '../lib/queryClient';
 import { useArtifactStore } from '../store/artifactStore';
+import { clearCapabilities } from '../rpc/capabilities';
 
 const POLL_MS = 2000;
 
@@ -144,6 +145,7 @@ export const useBlockStream = () => {
       resetPending = false;
       store.getState().chainReset();
       queryClient.clear();
+      clearCapabilities();
       void useArtifactStore.getState().load();
       lastSeen = null;
       void loadInitial();

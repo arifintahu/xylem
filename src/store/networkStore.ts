@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Network } from '../config/network';
+import { clearCapabilities } from '../rpc/capabilities';
 
 export function pickActiveNetworkId(
   networks: Network[],
@@ -40,7 +41,10 @@ export const useNetworkStore = create<NetworkState>()(
           set({ networks, activeNetworkId: picked.id, chainError: null });
         }
       },
-      setActiveNetwork: (id) => set({ activeNetworkId: id, chainError: null }),
+      setActiveNetwork: (id) => {
+        clearCapabilities();
+        set({ activeNetworkId: id, chainError: null });
+      },
       getActiveNetwork: () => {
         const { networks, activeNetworkId } = get();
         return networks.find((n) => n.id === activeNetworkId) || networks[0];

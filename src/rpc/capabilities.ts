@@ -1,0 +1,54 @@
+export type Capability = 'callTracer' | 'prestateDiff' | 'blockReceipts' | 'traceBlock';
+export type RpcErrorKind = 'unsupported' | 'transient';
+
+const UNSUPPORTED_CODES = new Set([-32601, -32004]);
+const UNSUPPORTED_MESSAGE = /not (supported|found|available)/i;
+const MAX_DEPTH = 8;
+
+/** Unsupported = JSON-RPC -32601/-32004 or a "not supported/found/available" message anywhere in the cause chain. */
+export function classifyRpcError(e: unknown): RpcErrorKind {
+  let cur: unknown = e;
+  for (let depth = 0; depth < MAX_DEPTH && cur && typeof cur === 'object'; depth++) {
+    const o = cur as Record<string, unknown>;
+    if (typeof o.code === 'number' && UNSUPPORTED_CODES.has(o.code)) return 'unsupported';
+    for (const key of ['message', 'shortMessage', 'details'] as const) {
+      const v = o[key];
+      if (typeof v === 'string' && UNSUPPORTED_MESSAGE.test(v)) return 'unsupported';
+    }
+    cur = o.cause;
+  }
+  return 'transient';
+}
+
+const cache = new Map<string, boolean>();
+const keyOf = (rpcUrl: string, c: Capability) => `${rpcUrl}|${c}`;
+
+export function getCapability(rpcUrl: string, c: Capability): boolean | undefined {
+  return cache.get(keyOf(rpcUrl, c));
+}
+
+export function clearCapabilities(): void {
+  cache.clear();
+}
+
+/** Runs `primary`; on an 'unsupported' error caches false and runs `fallback` (or returns null when none).
+ *  Success caches true. A cached false skips `primary`. Transient errors propagate and cache nothing. */
+export async function withCapability<T>(
+  rpcUrl: string,
+  c: Capability,
+  primary: () => Promise<T>,
+  fallback?: () => Promise<T>,
+): Promise<T | null> {
+  const key = keyOf(rpcUrl, c);
+  if (cache.get(key) !== false) {
+    try {
+      const result = await primary();
+      cache.set(key, true);
+      return result;
+    } catch (e) {
+      if (classifyRpcError(e) !== 'unsupported') throw e;
+      cache.set(key, false);
+    }
+  }
+  return fallback ? fallback() : null;
+}
