@@ -16,7 +16,7 @@
 - Stream status (Live (WS), Live (polling), Disconnected) and a notice when the chain is reset.
 - "No network configured" screen when neither `config.json` nor `VITE_CHAIN_*` is set.
 - `examples/docker-compose.yml` with Anvil and Xylem.
-- Release workflow publishing the image on `v*.*.*` tags and `edge` from `main`.
+- Release workflow publishing the image only on `v*.*.*` tags.
 - Transaction page: action summary, revert reason (custom errors, `Error(string)`, `Panic`), fee split with burnt fee, internal ETH transfers, and Logs, Internal calls, State and Raw tabs. Calls and events are decoded with your ABIs and the selector index.
 - Block page: previous/next navigation, fees, burnt fees, block reward, gas used against the target, extra data, internal call count, and Method, Fee and Status columns for each transaction (blocks over 200 transactions show counts only; Method is the raw selector when no ABI matches).
 
