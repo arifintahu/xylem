@@ -20,8 +20,8 @@ Xylem provides developers with a minimalist, clean, and unfiltered way to stream
 
 -   **Stateless & Backendless**: Connects directly to RPC nodes; no intermediary servers or databases.
 -   **Real-time Updates**: Live streaming of blocks and transactions.
--   **Block Explorer**: View detailed block information, including gas usage, miner details, and transaction lists.
--   **Transaction Details**: Inspect transaction status, value, and gas fees.
+-   **Block Explorer**: Previous/next navigation, fee recipient, block reward, gas used against the target, base fee and burnt fees, extra data, and a transaction table with decoded Method, Fee and Status columns.
+-   **Transaction Details**: Action summary, revert reason (custom errors, `Error(string)`, `Panic`), fee split with burnt fee, internal ETH transfers, and Logs, Internal calls, State and Raw tabs. Calls and events are decoded with mounted ABIs and a selector index. Internal calls and State need `debug_traceTransaction` (Anvil and Hardhat 3 support it; other nodes show a notice and the rest of the page still works).
 -   **Address Details**: Check wallet balances, transaction counts, and contract bytecode.
 -   **Multi-Network Support**: Easily switch between supported networks.
 -   **Global Search**: Quickly find blocks, transactions, or addresses.
