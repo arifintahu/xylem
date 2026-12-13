@@ -47,10 +47,11 @@ export function useStateDiff(hash: string | undefined, feeRecipient: string | un
   });
 }
 
-export function useRawTx(hash?: string) {
+/** Fetched only while the Raw tab is open; `mined` is in the key so a pending tx refetches once mined. */
+export function useRawTx(hash: string | undefined, mined: boolean, active: boolean) {
   const { network, epoch } = useQueryCtx();
   return useQuery<{ tx: unknown; receipt: unknown }>({
-    queryKey: ['rawTx', network.id, epoch, hash],
+    queryKey: ['rawTx', network.id, epoch, hash, mined],
     queryFn: async () => {
       const [tx, receipt] = await Promise.all([
         rawRequest(network, 'eth_getTransactionByHash', [hash]),
@@ -58,7 +59,7 @@ export function useRawTx(hash?: string) {
       ]);
       return { tx, receipt };
     },
-    enabled: !!hash,
+    enabled: !!hash && active,
     staleTime: Infinity,
     retry: retryOnce,
   });

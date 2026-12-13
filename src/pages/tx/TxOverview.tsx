@@ -115,7 +115,12 @@ export const TxOverview = ({ view, symbol, decoding, revert, root, confirmations
         </DetailRow>
       )}
 
-      <DetailRow label="Transaction fee">{fees ? <EthAmount wei={fees.fee} symbol={symbol} /> : DASH}</DetailRow>
+      <DetailRow label="Transaction fee">
+        {fees ? <EthAmount wei={fees.fee} symbol={symbol} /> : DASH}
+        {fees && view.type === 'eip4844' && (
+          <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">(excludes blob fee)</span>
+        )}
+      </DetailRow>
 
       <DetailRow label="Gas price">
         {fees ? (

@@ -31,20 +31,19 @@ describe('toTxView', () => {
     expect(toTxView({ ...tx, blockNumber: null } as unknown as Transaction, null, null)).toMatchObject({
       state: 'pending', gasUsed: null, effectiveGasPrice: null, blockNumber: null, timestamp: null, logs: [],
     }));
-  it('carries type, index and fee fields; base fee from the block', () =>
-    expect(
-      toTxView(
-        { ...tx, type: 'eip1559', transactionIndex: 2, maxFeePerGas: 9n, maxPriorityFeePerGas: 1n } as unknown as Transaction,
-        okReceipt,
-        { timestamp: 1n, baseFeePerGas: 5n, miner: C },
-      ),
-    ).toMatchObject({
-      type: 'eip1559', transactionIndex: 2, maxFeePerGas: 9n, maxPriorityFeePerGas: 1n, gasPrice: null, baseFeePerGas: 5n,
-      feeRecipient: C,
-    }));
+  it('carries type, index and fee fields; base fee from the block', () => {
+    const view = toTxView(
+      { ...tx, type: 'eip1559', transactionIndex: 2, maxFeePerGas: 9n, maxPriorityFeePerGas: 1n } as unknown as Transaction,
+      okReceipt,
+      { timestamp: 1n, baseFeePerGas: 5n, miner: C },
+    );
+    expect(view).toMatchObject({ type: 'eip1559', transactionIndex: 2, gasPrice: null, baseFeePerGas: 5n, feeRecipient: C });
+    expect(view).not.toHaveProperty('maxFeePerGas');
+    expect(view).not.toHaveProperty('maxPriorityFeePerGas');
+  });
   it('legacy tx has gasPrice; missing block gives null base fee and timestamp', () =>
     expect(toTxView({ ...tx, type: 'legacy', gasPrice: 4n } as unknown as Transaction, okReceipt, null)).toMatchObject({
-      type: 'legacy', gasPrice: 4n, maxFeePerGas: null, baseFeePerGas: null, timestamp: null, transactionIndex: null,
+      type: 'legacy', gasPrice: 4n, baseFeePerGas: null, timestamp: null, transactionIndex: null,
       feeRecipient: null,
     }));
 });

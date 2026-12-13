@@ -19,8 +19,6 @@ export interface TxView {
   logs: Log[];
   type: string;
   transactionIndex: number | null;
-  maxFeePerGas: bigint | null;
-  maxPriorityFeePerGas: bigint | null;
   gasPrice: bigint | null;
   baseFeePerGas: bigint | null;
   /** The block's miner (coinbase); null while pending. */
@@ -49,8 +47,6 @@ export function toTxView(
     logs: receipt?.logs ?? [],
     type: tx.type,
     transactionIndex: tx.transactionIndex ?? null,
-    maxFeePerGas: ('maxFeePerGas' in tx ? tx.maxFeePerGas : null) ?? null,
-    maxPriorityFeePerGas: ('maxPriorityFeePerGas' in tx ? tx.maxPriorityFeePerGas : null) ?? null,
     gasPrice: ('gasPrice' in tx ? tx.gasPrice : null) ?? null,
     baseFeePerGas: block?.baseFeePerGas ?? null,
     feeRecipient: block?.miner ?? null,

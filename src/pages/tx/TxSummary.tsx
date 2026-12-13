@@ -52,7 +52,16 @@ const Action = ({ view, decoding, contractName, symbol }: Omit<TxSummaryProps, '
     );
   }
   if (decoding.status === 'decoded') {
-    return <CallLine contract={contractName} name={decoding.name} args={decoding.args} />;
+    return (
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <CallLine contract={contractName} name={decoding.name} args={decoding.args} />
+        {decoding.source === 'selector' && (
+          <span className="rounded bg-amber-100 dark:bg-amber-900/40 px-1.5 text-xs text-amber-700 dark:text-amber-300">
+            matched by selector
+          </span>
+        )}
+      </span>
+    );
   }
   if (decoding.status === 'empty') {
     return (

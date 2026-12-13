@@ -36,7 +36,7 @@ const TxBody = ({ view }: { view: TxView }) => {
 
   const callTree = useCallTree(view.hash, mined);
   const stateDiff = useStateDiff(view.hash, view.feeRecipient ?? undefined, mined);
-  const rawTx = useRawTx(view.hash);
+  const rawTx = useRawTx(view.hash, mined, tab === 'raw');
   const traceSupported = callTree.data?.supported;
   const replay = useRevertReplay(view, view.state === 'reverted' && traceSupported === false);
 

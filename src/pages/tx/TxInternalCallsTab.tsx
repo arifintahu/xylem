@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { Registry } from '../../artifacts/types';
 import { decodeCall, decodeReturn } from '../../decode/call';
+import { decodeRevert } from '../../decode/error';
 import { useResolution } from '../../store/artifactStore';
 import type { CallFrame } from '../../trace/callTree';
 import { AddressLabel } from '../../components/AddressLabel';
@@ -10,6 +11,7 @@ import { EthAmount } from '../../components/detail/EthAmount';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { CallLine } from './CallLine';
 import { abiOf, contractNameOf } from './format';
+import { revertDecodingText } from './revertText';
 
 const ARROW = '\u2192';
 
@@ -106,6 +108,20 @@ const CallInfo = ({ frame, registry }: Omit<NodeProps, 'symbol'>) => {
   );
 };
 
+/** The node error, plus the decoded revert data when the frame returned any. */
+const FailedLine = ({ frame, registry }: Omit<NodeProps, 'symbol'>) => {
+  const abi = abiOf(useResolution(frame.to));
+  const reason = frame.output !== '0x' ? revertDecodingText(decodeRevert(frame.output, abi, registry)) : null;
+  return (
+    <div className="text-red-700 dark:text-red-400">
+      <p className="font-medium">
+        {'\u2717'} Failed: <span className="font-mono">{frame.error}</span>
+      </p>
+      {reason && <p className="font-mono text-xs break-all">{reason}</p>}
+    </div>
+  );
+};
+
 const CallNode = ({ frame, registry, symbol }: NodeProps) => {
   const [open, setOpen] = useState(frame.depth === 0 || hasFailure(frame));
   const isCreate = frame.type === 'CREATE' || frame.type === 'CREATE2';
@@ -155,11 +171,7 @@ const CallNode = ({ frame, registry, symbol }: NodeProps) => {
           )}
           <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">gas used {frame.gasUsed.toLocaleString('en-US')}</span>
         </div>
-        {frame.failed && (
-          <p className="text-red-700 dark:text-red-400 font-medium">
-            {'\u2717'} Failed: <span className="font-mono">{frame.error}</span>
-          </p>
-        )}
+        {frame.failed && <FailedLine frame={frame} registry={registry} />}
         {!isCreate && <CallInfo frame={frame} registry={registry} />}
       </div>
       {open && frame.calls.length > 0 && (
